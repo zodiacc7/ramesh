@@ -100,6 +100,9 @@ class NavViewModelFactoryTest {
             MutableCreationExtras().apply {
                 set(SAVED_STATE_REGISTRY_OWNER_KEY, owner)
                 set(VIEW_MODEL_STORE_OWNER_KEY, owner)
+                // SavedStateViewModelFactory requires the key when it is called directly; the
+                // ViewModelProvider that the decorator installs always supplies it.
+                set(ViewModelProvider.VIEW_MODEL_KEY, "filter_studio")
             },
             app
         )
