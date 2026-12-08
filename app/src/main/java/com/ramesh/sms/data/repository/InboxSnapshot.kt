@@ -29,6 +29,33 @@ data class UnreadSnapshot(
 }
 
 /**
+ * Counts unread messages per thread.
+ *
+ * [rows] must be ordered newest first, because the first row seen for a thread is its newest unread
+ * message. A reaction SMS is *not* counted: it is folded onto the message it quotes and produces no
+ * bubble of its own, so counting it would leave the badge pointing at a message the user cannot see.
+ */
+fun buildUnreadSnapshot(
+    rows: List<InboxRow>,
+    isReaction: (String) -> Boolean = { SmsReactionParser.parse(it) != null }
+): UnreadSnapshot {
+    if (rows.isEmpty()) return UnreadSnapshot(emptyMap(), emptyMap())
+    val counts = HashMap<Long, Int>()
+    val latest = HashMap<Long, InboxRow>()
+    val byThread = LinkedHashMap<Long, MutableList<InboxRow>>()
+    for (row in rows) {
+        if (!isReaction(row.body)) {
+            counts[row.threadId] = (counts[row.threadId] ?: 0) + 1
+        }
+        if (!latest.containsKey(row.threadId)) {
+            latest[row.threadId] = row
+        }
+        byThread.getOrPut(row.threadId) { ArrayList() }.add(row)
+    }
+    return UnreadSnapshot(counts, latest, byThread)
+}
+
+/**
  * How many of a thread's unread messages belong in a "not spam" tab.
  *
  * The provider's `read` flag is not the spam verdict. A message the filter marks spam is usually

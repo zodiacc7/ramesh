@@ -355,14 +355,9 @@ class SmsRepository(
         } catch (e: Exception) {
             Log.e(TAG, "Error querying unread batch", e)
         }
-        val snapshot = buildUnreadSnapshot(rows)
-        // The same rows, grouped per conversation: every unread message needs its own filter
-        // verdict, because one conversation can hold spam and ordinary messages at once.
-        val grouped = LinkedHashMap<Long, MutableList<InboxRow>>()
-        for (row in rows) {
-            grouped.getOrPut(row.threadId) { ArrayList() }.add(row)
-        }
-        return snapshot.copy(rowsByThread = grouped)
+        // The snapshot also groups the rows per conversation: every unread message needs its own
+        // filter verdict, because one conversation can hold spam and ordinary messages at once.
+        return buildUnreadSnapshot(rows)
     }
 
     /** The newest received message of every thread, newest first, in one query. */
