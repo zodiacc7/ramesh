@@ -134,9 +134,9 @@ class SenderTabTest {
     }
 
     // --- Silent spam badge counting -------------------------------------------------------------
-    // Spam is stored read and never notifies, so `unreadCount` alone would leave the tab badge at
-    // zero. These tests pin the rule that the badge = unread + new spam, including spam-only
-    // conversations that the inbox itself hides.
+    // Spam never notifies, so a badge that only looked at normal unread messages would stay at zero
+    // and the arrival would be invisible. These tests pin the rule that the badge counts the normal
+    // unread part plus the spam part exactly once, and that a "not spam" tab counts no spam at all.
 
     private fun unreadThread(
         threadId: Long,
@@ -181,9 +181,11 @@ class SenderTabTest {
             filterMask = SenderTab.MASK_NON_SPAM_ONLY
         )
 
-        // Inside a "not spam" tab such a row would be empty, so it stays out - but All shows it.
+        // Inside a "not spam" tab such a row would be empty, so it stays out - and it does not
+        // count there either. All shows and counts it.
         assertTrue(visibleThreadsForTab(listOf(spamOnly), tab).isEmpty())
-        assertEquals(1, badgeCountForTab(listOf(spamOnly), tab))
+        assertEquals(0, badgeCountForTab(listOf(spamOnly), tab))
+        assertEquals(1, badgeCountForTab(listOf(spamOnly), null))
     }
 
     @Test
@@ -201,5 +203,39 @@ class SenderTabTest {
 
         assertEquals(1, badgeCountForTab(threads, tab))
         assertEquals(5, badgeCountForTab(threads, null))
+    }
+
+    @Test
+    fun `one spam arrival counts once, not once per badge`() {
+        // The reported bug: a conversation holding normal messages plus one new spam message.
+        // The provider stored that spam message unread and the database also flagged it on arrival,
+        // so the old badge - `unreadCount + newSpamCount` - said 2 for a single message, and the
+        // extra one landed on tabs that never show it.
+        val mixed = unreadThread(1L, "09120000000", unreadCount = 1, newSpamCount = 1).copy(
+            normalUnreadCount = 0
+        )
+        val notSpamTab = SenderTab(
+            id = 1L,
+            name = "Not spam",
+            filterMask = SenderTab.MASK_NON_SPAM_ONLY
+        )
+
+        // One message, one count - on every tab.
+        assertEquals(1, badgeCountForTab(listOf(mixed), null))
+        assertEquals(0, badgeCountForTab(listOf(mixed), notSpamTab))
+        // The row keeps the arrival visible: the chip shows it, the normal badge does not.
+        assertEquals(1, mixed.unseenSpamCount)
+        assertEquals(0, mixed.normalUnreadCount)
+    }
+
+    @Test
+    fun `a normal unread message and a spam arrival are counted once each`() {
+        val thread = unreadThread(1L, "09120000000", unreadCount = 2, newSpamCount = 1).copy(
+            normalUnreadCount = 2,
+            hasSpam = true
+        )
+
+        // Two normal unread plus one unopened spam: three, not two plus one counted twice.
+        assertEquals(3, badgeCountForTab(listOf(thread), null))
     }
 }

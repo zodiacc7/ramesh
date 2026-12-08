@@ -53,6 +53,11 @@ data class ConversationThread(
     val newSpamCount: Int = 0,
     val hasSpam: Boolean = false,
     val isUnreadSpam: Boolean = false,
+    /**
+     * Unread messages of this conversation that the filter kept, i.e. what the normal unread badge
+     * shows. [unreadCount] also counts spam that the provider left unread, which the spam chip owns.
+     */
+    val normalUnreadCount: Int = unreadCount,
     val lastMessageAction: FilterAction = FilterAction.NORMAL,
     /**
      * The newest filtered-spam message in this conversation, when the newest received message is the
@@ -69,6 +74,16 @@ data class ConversationThread(
 ) {
     val isContact: Boolean get() = !contactName.isNullOrBlank()
     val isLastReceivedSpam: Boolean get() = lastMessageAction == FilterAction.SPAM
+
+    /**
+     * Filtered messages of this conversation nobody has opened yet: what the spam chip and the
+     * spam side of a tab badge count.
+     *
+     * It is the larger of the database's own `is_new` mark and the spam share of the unread count:
+     * a spam message the provider stored unread never gets the mark, and counting only the mark
+     * left the chip at zero while the arrival was invisible everywhere.
+     */
+    val unseenSpamCount: Int get() = maxOf(newSpamCount, unreadCount - normalUnreadCount)
 }
 
 @Immutable

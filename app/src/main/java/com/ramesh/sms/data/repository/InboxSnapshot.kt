@@ -19,10 +19,13 @@ data class InboxRow(
 /** Unread counters for the whole inbox, built from a single provider query. */
 data class UnreadSnapshot(
     val countByThread: Map<Long, Int>,
-    val latestUnreadByThread: Map<Long, InboxRow>
+    val latestUnreadByThread: Map<Long, InboxRow>,
+    /** Every unread row of a thread, newest first, so each one's filter verdict can be resolved. */
+    val rowsByThread: Map<Long, List<InboxRow>> = emptyMap()
 ) {
     fun countFor(threadId: Long): Int = countByThread[threadId] ?: 0
     fun latestFor(threadId: Long): InboxRow? = latestUnreadByThread[threadId]
+    fun rowsFor(threadId: Long): List<InboxRow> = rowsByThread[threadId] ?: emptyList()
 }
 
 /**
@@ -39,6 +42,7 @@ fun buildUnreadSnapshot(
     if (rows.isEmpty()) return UnreadSnapshot(emptyMap(), emptyMap())
     val counts = HashMap<Long, Int>()
     val latest = HashMap<Long, InboxRow>()
+    val byThread = LinkedHashMap<Long, MutableList<InboxRow>>()
     for (row in rows) {
         if (!isReaction(row.body)) {
             counts[row.threadId] = (counts[row.threadId] ?: 0) + 1
@@ -46,9 +50,26 @@ fun buildUnreadSnapshot(
         if (!latest.containsKey(row.threadId)) {
             latest[row.threadId] = row
         }
+        byThread.getOrPut(row.threadId) { ArrayList() }.add(row)
     }
-    return UnreadSnapshot(counts, latest)
+    return UnreadSnapshot(counts, latest, byThread)
 }
+
+/**
+ * How many of a thread's unread messages belong in a "not spam" tab.
+ *
+ * The provider's `read` flag is not the spam verdict. A message the filter marks spam is usually
+ * stored already read, so it only shows up here when the provider left it unread (a message filtered
+ * on a later pass, a restored backup). Counting those as normal unread messages is what made a
+ * conversation with one new spam message raise both the spam badge and the "not spam" tab badge,
+ * while no ordinary message had arrived at all.
+ *
+ * [rows] are the thread's unread messages, newest first; the verdict is resolved per message here
+ * rather than guessed from the newest one, because a thread can hold spam and normal messages at the
+ * same time.
+ */
+fun countNonSpamUnread(rows: List<InboxRow>, isSpam: (InboxRow) -> Boolean): Int =
+    rows.count { !isSpam(it) }
 
 /**
  * Newest inbox row per thread. [rows] must be ordered newest first.

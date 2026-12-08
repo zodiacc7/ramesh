@@ -217,6 +217,26 @@ class SmsRepository(
                         isContact = isContact
                     ) == FilterAction.SPAM
                 } == true
+                // Unread spam is not an unread normal message. The provider's `read` flag says
+                // nothing about the filter's verdict, so a spam message that reached the inbox
+                // unread used to be counted by the "not spam" tab badge as well as by the spam
+                // chip. Resolve the verdict of each unread message and let the normal count skip
+                // the ones the filter took.
+                val unreadRows = unread.rowsFor(threadId)
+                // `unreadCount` stays whole: the row needs to know how much of it is spam so the
+                // chip and the normal badge can split it instead of both claiming the same message.
+                val nonSpamUnreadCount = if (unreadRows.isEmpty()) {
+                    if (isUnreadSpam) 0 else unreadCount
+                } else {
+                    countNonSpamUnread(unreadRows) { candidate ->
+                        evaluator.actionFor(
+                            messageId = candidate.messageId,
+                            address = address,
+                            body = candidate.body,
+                            isContact = isContact
+                        ) == FilterAction.SPAM
+                    }
+                }
 
                 threads.add(
                     ConversationThread(
@@ -228,6 +248,7 @@ class SmsRepository(
                         date = row.date,
                         messageCount = row.messageCount,
                         unreadCount = unreadCount,
+                        normalUnreadCount = nonSpamUnreadCount,
                         newSpamCount = newSpamByAddress[PhoneNumberKeys.canonical(address)] ?: 0,
                         hasSpam = lastMessageAction == FilterAction.SPAM || isUnreadSpam,
                         spamOnly = threadId in spamOnly,
@@ -334,6 +355,8 @@ class SmsRepository(
         } catch (e: Exception) {
             Log.e(TAG, "Error querying unread batch", e)
         }
+        // The snapshot also groups the rows per conversation: every unread message needs its own
+        // filter verdict, because one conversation can hold spam and ordinary messages at once.
         return buildUnreadSnapshot(rows)
     }
 

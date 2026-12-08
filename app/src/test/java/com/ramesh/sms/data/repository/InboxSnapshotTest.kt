@@ -110,4 +110,23 @@ class InboxSnapshotTest {
 
         assertFalse(10L in spamOnly)
     }
+
+    @Test
+    fun `unread spam is not an unread normal message`() {
+        // One conversation, one ordinary message and one the filter took. The provider left the
+        // spam one unread, which used to put a "1" on the not-spam tab badge as well as on the
+        // spam chip - a badge for a message that tab does not even show.
+        val rows = listOf(
+            row(7, 1, "You won a prize"),
+            row(6, 1, "سلام")
+        )
+        val spamIds = setOf(7L)
+
+        assertEquals(1, countNonSpamUnread(rows) { it.messageId in spamIds })
+        // A conversation where the only unread thing is spam counts zero for the normal badge.
+        assertEquals(
+            0,
+            countNonSpamUnread(listOf(row(9, 2, "prize"))) { it.messageId in setOf(9L) }
+        )
+    }
 }
