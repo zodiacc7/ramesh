@@ -83,7 +83,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.lifecycle.viewmodel.compose.viewModel
 import com.ramesh.sms.R
 import com.ramesh.sms.data.model.FilterAction
 import com.ramesh.sms.data.model.FilterRule
@@ -93,6 +92,7 @@ import com.ramesh.sms.theme.PillShape
 import com.ramesh.sms.theme.SquircleCardShape
 import com.ramesh.sms.theme.SquircleMediumShape
 import com.ramesh.sms.theme.TagShape
+import com.ramesh.sms.ui.util.applicationViewModel
 import com.ramesh.sms.ui.util.contentAware
 import com.ramesh.sms.ui.viewmodel.DecidedSender
 import com.ramesh.sms.ui.viewmodel.FilterStudioUiState
@@ -114,7 +114,9 @@ private fun actionLabel(action: FilterAction): String = stringResource(
 @Composable
 fun FilterStudioScreen(
     onBackClick: () -> Unit,
-    viewModel: FilterStudioViewModel = viewModel(),
+    // Not the plain viewModel(): inside a Navigation 3 entry the store decorator builds extras
+    // without APPLICATION_KEY, and this ViewModel needs the application. See applicationViewModel.
+    viewModel: FilterStudioViewModel = applicationViewModel(),
     modifier: Modifier = Modifier
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()

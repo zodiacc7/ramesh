@@ -125,7 +125,6 @@ import androidx.core.content.ContextCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.lifecycle.viewmodel.compose.viewModel
 import com.ramesh.sms.ChatNav
 import com.ramesh.sms.R
 import com.ramesh.sms.data.model.ConversationThread
@@ -155,6 +154,7 @@ import com.ramesh.sms.ui.components.TabOptionsSheet
 import com.ramesh.sms.ui.components.UndoIconButton
 import com.ramesh.sms.ui.components.rememberUndoAvailable
 import com.ramesh.sms.ui.util.SmsDateFormats
+import com.ramesh.sms.ui.util.applicationViewModel
 import com.ramesh.sms.ui.util.contentAware
 import com.ramesh.sms.ui.util.senderDisplayName
 import com.ramesh.sms.ui.viewmodel.ConversationsViewModel
@@ -180,7 +180,8 @@ fun ConversationsScreen(
     onNavigateToCompose: () -> Unit,
     onNavigateToTestLab: () -> Unit = {},
     onNavigateToSettings: () -> Unit = {},
-    viewModel: ConversationsViewModel = viewModel(),
+    // See applicationViewModel: the Navigation 3 store decorator has no APPLICATION_KEY.
+    viewModel: ConversationsViewModel = applicationViewModel(),
     modifier: Modifier = Modifier
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()

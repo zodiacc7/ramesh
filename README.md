@@ -4,7 +4,7 @@
 
 [English](#english) · [فارسی](#farsi)
 
-[![Version](https://img.shields.io/badge/version-1.1.1.01_(1010101)-orange.svg)](https://github.com/zodiacc7/ramesh/releases)
+[![Version](https://img.shields.io/badge/version-1.1.1.02_(1010102)-orange.svg)](https://github.com/zodiacc7/ramesh/releases)
 [![License: GPL-3.0](https://img.shields.io/badge/license-GPL--3.0-blue.svg)](LICENSE)
 [![Android 8.0+](https://img.shields.io/badge/Android-8.0%2B-3ddc84.svg)](https://developer.android.com/about/versions/oreo)
 
@@ -25,7 +25,7 @@ get through.
 > Ramesh is an independent app published under the `com.ramesh.sms` package id as a free
 > (GPL-3.0) open-source project.
 
-**Latest stable: 1.1.0 (build 1010099). Current pre-release: 1.1.1.01 (build 1010101).** The
+**Latest stable: 1.1.0 (build 1010099). Current pre-release: 1.1.1.02 (build 1010102).** The
 pre-releases that led up to 1.1.0 were removed from the releases page, so the stable line has one
 file to install. Release notes live on the
 [releases page](https://github.com/zodiacc7/ramesh/releases) and in
@@ -131,7 +131,7 @@ Then add the pattern in Filter Studio as a blocklist rule.
 ### Install
 
 1. Download the signed `ramesh-<version>-universal.apk` from
-   [GitHub Releases](https://github.com/zodiacc7/ramesh/releases) — pick **1.1.1.01** (build 1010101,
+   [GitHub Releases](https://github.com/zodiacc7/ramesh/releases) — pick **1.1.1.02** (build 1010102,
    pre-release) for the newest fixes, or **1.1.0** (build 1010099) for the stable line. The first
    stable, **1.0.0** (build 1000), is still there for anyone upgrading from it.
 2. Install it and open Ramesh.
@@ -276,7 +276,7 @@ Licensed under the **GNU GPL v3** — see [LICENSE](LICENSE).
 
 > رامش برنامه‌ای مستقل با شناسهٔ بستهٔ `com.ramesh.sms` و پروانهٔ آزاد GPL-3.0 است.
 
-**آخرین نسخهٔ پایدار: ۱.۱.۰ (بیلد ۱۰۱۰۰۹۹). پیش‌انتشار فعلی: ۱.۱.۱.۰۱ (بیلد ۱۰۱۰۱۰۱).** پیش‌انتشارهایی که به
+**آخرین نسخهٔ پایدار: ۱.۱.۰ (بیلد ۱۰۱۰۰۹۹). پیش‌انتشار فعلی: ۱.۱.۱.۰۲ (بیلد ۱۰۱۰۱۰۲).** پیش‌انتشارهایی که به
 ۱.۱.۰ رسیدند از صفحهٔ ریلیزها حذف شده‌اند تا خط پایدار یک فایل برای نصب داشته باشد. یادداشت نسخه‌ها در
 [صفحهٔ ریلیزها](https://github.com/zodiacc7/ramesh/releases) و پوشهٔ
 [`fastlane/metadata/android/fa-IR/changelogs/`](fastlane/metadata/android/fa-IR/changelogs) است؛
@@ -380,7 +380,7 @@ Licensed under the **GNU GPL v3** — see [LICENSE](LICENSE).
 
 ۱. فایل امضاشدهٔ `ramesh-<version>-universal.apk` را از
    [GitHub Releases](https://github.com/zodiacc7/ramesh/releases) دانلود کنید — برای تازه‌ترین اصلاحات
-   **۱.۱.۱.۰۱** (بیلد ۱۰۱۰۱۰۱، پیش‌انتشار) و برای خط پایدار **۱.۱.۰** (بیلد ۱۰۱۰۰۹۹). اولین نسخهٔ پایدار
+   **۱.۱.۱.۰۲** (بیلد ۱۰۱۰۱۰۲، پیش‌انتشار) و برای خط پایدار **۱.۱.۰** (بیلد ۱۰۱۰۰۹۹). اولین نسخهٔ پایدار
    **۱.۰.۰** (بیلد ۱۰۰۰) هم برای کسانی که از آن ارتقا می‌دهند موجود است.
 ۲. نصب کنید و رامش را باز کنید.
 ۳. دسترسی پیامک، مخاطبین و اعلان را بدهید.

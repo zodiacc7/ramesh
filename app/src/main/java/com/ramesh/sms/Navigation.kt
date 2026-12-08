@@ -8,7 +8,6 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.LayoutDirection
-import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.viewmodel.navigation3.rememberViewModelStoreNavEntryDecorator
 import androidx.navigation3.runtime.entryProvider
 import androidx.navigation3.runtime.rememberNavBackStack
@@ -22,6 +21,7 @@ import com.ramesh.sms.ui.screens.ComposeScreen
 import com.ramesh.sms.ui.screens.ConversationsScreen
 import com.ramesh.sms.ui.screens.FilterStudioScreen
 import com.ramesh.sms.ui.screens.SettingsScreen
+import com.ramesh.sms.ui.util.applicationViewModel
 import com.ramesh.sms.ui.viewmodel.ConversationsViewModel
 
 @Composable
@@ -32,7 +32,7 @@ fun MainNavigation(
     onComposeNavHandled: () -> Unit = {}
 ) {
     val backStack = rememberNavBackStack(ConversationsNav)
-    val conversationsViewModel: ConversationsViewModel = viewModel()
+    val conversationsViewModel: ConversationsViewModel = applicationViewModel()
     // Forward means "towards the end of the line", which is the left in RTL layouts. The helpers
     // in MessageTransitions mirror themselves for a back navigation; this flips them for RTL.
 
