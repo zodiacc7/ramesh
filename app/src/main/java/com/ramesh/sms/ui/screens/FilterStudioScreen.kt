@@ -339,7 +339,7 @@ fun FilterStudioScreen(
                 FilterStudioTab.Presets -> PredefinedRulesTab(
                     rules = state.predefinedRules,
                     deletedPresets = state.deletedPresets,
-                    onRestore = { viewModel.restorePresets(it) },
+                    onRestore = { ruleId -> viewModel.restorePresets(ruleId) },
                     onRestoreAll = { viewModel.restorePresets(null) },
                     onToggle = viewModel::toggleRule,
                     onEdit = { editingRule = it },
@@ -1234,9 +1234,11 @@ private fun BlocklistTab(
 @Composable
 private fun PredefinedRulesTab(
     rules: List<FilterRule>,
+    deletedPresets: List<FilterRule>,
     onToggle: (FilterRule, Boolean) -> Unit,
     onEdit: (FilterRule) -> Unit,
     onDelete: (FilterRule) -> Unit,
+    onRestore: (Long) -> Unit,
     onRestoreAll: () -> Unit
 ) {
     var query by remember { mutableStateOf("") }
@@ -1281,7 +1283,7 @@ private fun PredefinedRulesTab(
                 onQueryChange = { query = it },
                 enabledOnly = enabledOnly,
                 onEnabledOnlyChange = { enabledOnly = it },
-                trailing = if (deleted > 0) {
+                trailing = if (deletedPresets.isNotEmpty()) {
                     {
                         TextButton(onClick = onRestoreAll) {
                             Text(
