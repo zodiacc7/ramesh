@@ -1,0 +1,8 @@
+• Filtering now works for numbers written as +98… and 0…; shortcode 3333 added.
+• Banking and login codes ("رمز فعالسازی:", "OTP:", "Code:") are no longer filtered as spam.
+• "لغو" alone is not spam any more: only real opt-out texts (لغو ۱۱, ارسال عدد) are filtered.
+• A blocked sender stays blocked, except for login codes.
+• New presets: Irancell marathon, nmbr.ir, DanaPlus and Samantel links.
+• Filter Studio: deleted presets can be restored, search in every rule tab, a Regex switch with inline errors when adding or editing a rule, and a tester that runs the real engine with a sender.
+• Editing a rule no longer clears the unread-spam badge.
+• Fixes: Filter Studio no longer crashes on opening; notification replies are not dropped; sending can no longer crash on an unsplittable message.
