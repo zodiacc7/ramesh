@@ -134,9 +134,9 @@ class SenderTabTest {
     }
 
     // --- Silent spam badge counting -------------------------------------------------------------
-    // Spam is stored read and never notifies, so `unreadCount` alone would leave the tab badge at
-    // zero. These tests pin the rule that the badge = unread + new spam, including spam-only
-    // conversations that the inbox itself hides.
+    // Spam never notifies, so a badge that only looked at normal unread messages would stay at zero
+    // and the arrival would be invisible. These tests pin the rule that the badge counts the normal
+    // unread part plus the spam part exactly once, and that a "not spam" tab counts no spam at all.
 
     private fun unreadThread(
         threadId: Long,
@@ -181,9 +181,11 @@ class SenderTabTest {
             filterMask = SenderTab.MASK_NON_SPAM_ONLY
         )
 
-        // Inside a "not spam" tab such a row would be empty, so it stays out - but All shows it.
+        // Inside a "not spam" tab such a row would be empty, so it stays out - and it does not
+        // count there either. All shows and counts it.
         assertTrue(visibleThreadsForTab(listOf(spamOnly), tab).isEmpty())
-        assertEquals(1, badgeCountForTab(listOf(spamOnly), tab))
+        assertEquals(0, badgeCountForTab(listOf(spamOnly), tab))
+        assertEquals(1, badgeCountForTab(listOf(spamOnly), null))
     }
 
     @Test
@@ -218,8 +220,9 @@ class SenderTabTest {
             filterMask = SenderTab.MASK_NON_SPAM_ONLY
         )
 
+        // One message, one count - on every tab.
         assertEquals(1, badgeCountForTab(listOf(mixed), null))
-        assertEquals(1, badgeCountForTab(listOf(mixed), notSpamTab))
+        assertEquals(0, badgeCountForTab(listOf(mixed), notSpamTab))
         // The row keeps the arrival visible: the chip shows it, the normal badge does not.
         assertEquals(1, mixed.unseenSpamCount)
         assertEquals(0, mixed.normalUnreadCount)

@@ -56,17 +56,20 @@ fun countableThreadsForTab(
 /**
  * The badge number for a tab: unread messages plus spam arrivals nobody has looked at yet.
  *
- * The two are split, not added twice. A spam message the provider left unread is part of
- * [ConversationThread.unreadCount], and adding `newSpamCount` on top of a whole unread count is what
- * made one arrival show up on the "not spam" tab as well as on the spam one: the tab counted a
- * message it does not even list. [ConversationThread.normalUnreadCount] is the part of the unread
- * count the filter kept, so only that part reaches a badge that is not the spam one.
+ * The two are split, not added twice. [ConversationThread.unreadCount] includes spam messages the
+ * provider stored unread, and `newSpamCount` counts those same messages again, so adding the whole
+ * unread count to `newSpamCount` made one arrival raise two badges. The parts now come from
+ * [ConversationThread.normalUnreadCount] (what survived the filter) and
+ * [ConversationThread.unseenSpamCount] (what the filter took), which are disjoint.
+ *
+ * A "not spam" tab counts only the normal part: the spam message is not a row there, and a badge
+ * for content the tab does not show is precisely the complaint that started this.
  */
 fun badgeCountForTab(threads: List<ConversationThread>, tab: SenderTab?): Int =
     countableThreadsForTab(threads, tab).sumOf { thread ->
-        if (tab?.spamOnly == true) {
-            // A spam tab shows the filtered messages themselves, so nothing is stripped here.
-            thread.unreadCount + thread.unseenSpamCount
+        val wantsNonSpam = tab != null && tab.nonSpamOnly && !tab.spamOnly
+        if (wantsNonSpam) {
+            thread.normalUnreadCount
         } else {
             thread.normalUnreadCount + thread.unseenSpamCount
         }
