@@ -44,7 +44,8 @@ class HeadlessSmsSendService : Service() {
         val repository = SmsRepository(applicationContext)
         for (address in addresses) {
             try {
-                val result = repository.sendSms(address, body)
+                // Also a receiver/service context: do not block the service on the radio ack.
+                val result = repository.sendSms(address, body, waitForAck = false)
                 if (!result.sent) {
                     Log.e(TAG, "Failed to send quick reply to ${PhoneNumberKeys.redact(address)}")
                 }

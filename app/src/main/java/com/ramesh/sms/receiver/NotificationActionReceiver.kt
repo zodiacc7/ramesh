@@ -13,6 +13,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /**
  * Handles direct-reply and mark-as-read actions on message notifications.
@@ -37,7 +38,24 @@ class NotificationActionReceiver : BroadcastReceiver() {
                             Log.w(TAG, "Direct reply ignored: missing ${PhoneNumberKeys.redact(address)} or body")
                             return@launch
                         }
-                        SmsRepository(context).sendSms(address, replyBody)
+                        // No ack wait: this runs inside goAsync() and the system gives a
+                        // broadcast receiver a short budget. SmsSentReceiver still records the
+                        // final STATUS, and a failure surfaces as a toast below.
+                        val result = SmsRepository(context).sendSms(
+                            address = address,
+                            body = replyBody,
+                            waitForAck = false
+                        )
+                        if (!result.sent) {
+                            Log.w(TAG, "Direct reply could not be dispatched")
+                            withContext(Dispatchers.Main) {
+                                android.widget.Toast.makeText(
+                                    context.applicationContext,
+                                    context.getString(R.string.send_failed_check_signal),
+                                    android.widget.Toast.LENGTH_SHORT
+                                ).show()
+                            }
+                        }
                     }
                     NotificationActions.ACTION_MARK_READ -> Unit
                     NotificationActions.ACTION_COPY_OTP -> {

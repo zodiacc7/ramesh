@@ -74,21 +74,17 @@ class SmsFilterEngine(
             noSpamForContacts: Boolean = false
         ): FilterResult {
             val normalizedSender = normalizeAddress(sender)
+            // Sender-pattern rules (commercial shortcodes, 021 landlines, PROMO_PREFIX presets) are
+            // written against a phone number, so they see both the canonical key and the address as
+            // the network delivered it: `+9810001234` canonicalises to `9810001234`, and a rule that
+            // allows for a `+98` prefix has to be able to match that shape too.
+            val sanitizedSender = PhoneNumberKeys.sanitizeAddress(sender)
             val normalizedBody = normalizePersianText(body.trim())
 
-            // 1. HIGHEST PRIORITY: Check Allowlist Rules (OTP, Passcodes, Verification & Custom Allowlist)
-            prepared.senderAllow[normalizedSender]?.forEach { compiled ->
-                if (matchesRule(compiled, normalizedSender, normalizedBody)) {
-                    return FilterResult(
-                        action = FilterAction.NORMAL,
-                        matchedRuleName = "${compiled.rule.name} (Allowlist)",
-                        matchedPattern = compiled.rule.pattern,
-                        isAllowlisted = true
-                    )
-                }
-            }
-            for (compiled in prepared.globalAllow) {
-                if (matchesRule(compiled, normalizedSender, normalizedBody)) {
+            // 1. HIGHEST PRIORITY: allowlist rules aimed at this sender (a bank's shortcode, say).
+            // These outrank an explicit block: a code the user asked for is still a code.
+            matchingSenderRules(prepared.senderAllow, sender, normalizedSender).forEach { compiled ->
+                if (matchesRule(compiled, sanitizedSender, normalizedSender, normalizedBody)) {
                     return FilterResult(
                         action = FilterAction.NORMAL,
                         matchedRuleName = "${compiled.rule.name} (Allowlist)",
@@ -98,7 +94,19 @@ class SmsFilterEngine(
                 }
             }
 
-            // 2. Check Sender Preference / Block status
+            // 2. OTP and banking-code allowlist presets: these outrank a block on purpose.
+            for (compiled in prepared.globalAllowOtp) {
+                if (matchesRule(compiled, sanitizedSender, normalizedSender, normalizedBody)) {
+                    return FilterResult(
+                        action = FilterAction.NORMAL,
+                        matchedRuleName = "${compiled.rule.name} (Allowlist)",
+                        matchedPattern = compiled.rule.pattern,
+                        isAllowlisted = true
+                    )
+                }
+            }
+
+            // 3. Check Sender Preference / Block status
             if (senderPreference?.isBlocked == true) {
                 return FilterResult(
                     action = FilterAction.SPAM,
@@ -108,7 +116,20 @@ class SmsFilterEngine(
                 )
             }
 
-            // 3. No Spam for Contacts: if sender is in contacts, blocklist rules cannot mark this message as spam
+            // 4. Service-notice allowlist presets. These sit *below* the block on purpose: a sender
+            // the user blocked must stay blocked even when a word like `مرسوله` shows up.
+            for (compiled in prepared.globalAllowService) {
+                if (matchesRule(compiled, sanitizedSender, normalizedSender, normalizedBody)) {
+                    return FilterResult(
+                        action = FilterAction.NORMAL,
+                        matchedRuleName = "${compiled.rule.name} (Allowlist)",
+                        matchedPattern = compiled.rule.pattern,
+                        isAllowlisted = true
+                    )
+                }
+            }
+
+            // 5. No Spam for Contacts: if sender is in contacts, blocklist rules cannot mark this message as spam
             if (noSpamForContacts && isContact) {
                 return FilterResult(
                     action = FilterAction.NORMAL,
@@ -117,9 +138,9 @@ class SmsFilterEngine(
                 )
             }
 
-            // 4. Sender-specific custom blocklist rules
-            prepared.senderBlock[normalizedSender]?.forEach { compiled ->
-                if (matchesRule(compiled, normalizedSender, normalizedBody)) {
+            // 6. Sender-specific custom blocklist rules
+            matchingSenderRules(prepared.senderBlock, sender, normalizedSender).forEach { compiled ->
+                if (matchesRule(compiled, sanitizedSender, normalizedSender, normalizedBody)) {
                     return FilterResult(
                         action = compiled.rule.action,
                         matchedRuleName = compiled.rule.name,
@@ -128,9 +149,9 @@ class SmsFilterEngine(
                 }
             }
 
-            // 4. Custom Global Blocklist Rules
+            // 7. Custom Global Blocklist Rules
             for (compiled in prepared.customGlobalBlock) {
-                if (matchesRule(compiled, normalizedSender, normalizedBody)) {
+                if (matchesRule(compiled, sanitizedSender, normalizedSender, normalizedBody)) {
                     return FilterResult(
                         action = compiled.rule.action,
                         matchedRuleName = compiled.rule.name,
@@ -139,9 +160,9 @@ class SmsFilterEngine(
                 }
             }
 
-            // 5. Predefined Iranian Spam Blocklist Rules
+            // 8. Predefined Iranian Spam Blocklist Rules
             for (compiled in prepared.predefinedBlock) {
-                if (matchesRule(compiled, normalizedSender, normalizedBody)) {
+                if (matchesRule(compiled, sanitizedSender, normalizedSender, normalizedBody)) {
                     return FilterResult(
                         action = compiled.rule.action,
                         matchedRuleName = compiled.rule.name,
@@ -150,7 +171,7 @@ class SmsFilterEngine(
                 }
             }
 
-            // 6. Sender Default Action Override (e.g. if user marked contact as Silent)
+            // 9. Sender Default Action Override (e.g. if user marked contact as Silent)
             if (senderPreference != null && senderPreference.defaultAction != FilterAction.NORMAL) {
                 return FilterResult(
                     action = senderPreference.defaultAction,
@@ -159,7 +180,7 @@ class SmsFilterEngine(
                 )
             }
 
-            // 7. Normal fallback
+            // 10. Normal fallback
             return FilterResult(action = FilterAction.NORMAL)
         }
 
@@ -173,16 +194,43 @@ class SmsFilterEngine(
             }
         }
 
-        private fun matchesRule(compiled: CompiledFilterRule, sender: String, body: String): Boolean {
+        /**
+         * Finds the rules attached to [rawSender].
+         *
+         * A sender-targeted rule is stored under [normalizeAddress], but the address that arrives can
+         * be any equivalent shape of the same number (`+98912…`, `0912…`, `912…`). Falling back to
+         * [PhoneNumberKeys.keys] means a rule saved from the participant sheet still matches when the
+         * thread later delivers the number in a different notation.
+         */
+        private fun matchingSenderRules(
+            map: Map<String, List<CompiledFilterRule>>,
+            rawSender: String,
+            normalizedSender: String
+        ): List<CompiledFilterRule> {
+            if (map.isEmpty()) return emptyList()
+            map[normalizedSender]?.let { return it }
+            for (key in PhoneNumberKeys.keys(rawSender)) {
+                map[key]?.let { return it }
+            }
+            return emptyList()
+        }
+
+        private fun matchesRule(
+            compiled: CompiledFilterRule,
+            sanitizedSender: String,
+            normalizedSender: String,
+            body: String
+        ): Boolean {
             val rule = compiled.rule
             return try {
                 if (rule.category == com.ramesh.sms.data.model.RuleCategory.PROMO_PREFIX) {
                     if (rule.isRegex) {
-                        compiledPattern(rule.pattern, Pattern.CASE_INSENSITIVE or Pattern.UNICODE_CASE)
-                            .matcher(sender)
-                            .find()
+                        val pattern = compiledPattern(rule.pattern, Pattern.CASE_INSENSITIVE or Pattern.UNICODE_CASE)
+                        pattern.matcher(sanitizedSender).find() ||
+                            (normalizedSender != sanitizedSender && pattern.matcher(normalizedSender).find())
                     } else {
-                        sender.contains(rule.pattern, ignoreCase = true)
+                        sanitizedSender.contains(rule.pattern, ignoreCase = true) ||
+                            normalizedSender.contains(rule.pattern, ignoreCase = true)
                     }
                 } else {
                     if (rule.isRegex) {
@@ -254,14 +302,27 @@ data class CompiledFilterRule(
 
 class PreparedFilterRules(rules: List<FilterRule>) {
     val senderAllow: Map<String, List<CompiledFilterRule>>
-    val globalAllow: List<CompiledFilterRule>
+    /**
+     * Global allowlist rules that outrank a blocked sender: login codes, banking second passwords.
+     *
+     * A code the account owner asked for is not something a block should swallow, and the block is
+     * normally set on a shortcode that also sends adverts.
+     */
+    val globalAllowOtp: List<CompiledFilterRule>
+    /**
+     * Global allowlist rules that do *not* outrank a block: service notices such as `مرسوله` or
+     * `مهلت استفاده`. These are ordinary words, so letting them run first meant a blocked sender
+     * kept alerting whenever its message happened to contain one.
+     */
+    val globalAllowService: List<CompiledFilterRule>
     val senderBlock: Map<String, List<CompiledFilterRule>>
     val customGlobalBlock: List<CompiledFilterRule>
     val predefinedBlock: List<CompiledFilterRule>
 
     init {
         val senderAllowMut = LinkedHashMap<String, MutableList<CompiledFilterRule>>()
-        val globalAllowMut = mutableListOf<CompiledFilterRule>()
+        val globalAllowOtpMut = mutableListOf<CompiledFilterRule>()
+        val globalAllowServiceMut = mutableListOf<CompiledFilterRule>()
         val senderBlockMut = LinkedHashMap<String, MutableList<CompiledFilterRule>>()
         val customGlobalBlockMut = mutableListOf<CompiledFilterRule>()
         val predefinedBlockMut = mutableListOf<CompiledFilterRule>()
@@ -278,8 +339,10 @@ class PreparedFilterRules(rules: List<FilterRule>) {
                 if (!senderTarget.isNullOrBlank()) {
                     val key = SmsFilterEngine.normalizeAddress(senderTarget)
                     senderAllowMut.getOrPut(key) { mutableListOf() }.add(compiled)
+                } else if (rule.category == com.ramesh.sms.data.model.RuleCategory.OTP_ALLOWLIST) {
+                    globalAllowOtpMut.add(compiled)
                 } else {
-                    globalAllowMut.add(compiled)
+                    globalAllowServiceMut.add(compiled)
                 }
             } else if (!senderTarget.isNullOrBlank()) {
                 val key = SmsFilterEngine.normalizeAddress(senderTarget)
@@ -292,7 +355,8 @@ class PreparedFilterRules(rules: List<FilterRule>) {
         }
 
         senderAllow = senderAllowMut
-        globalAllow = globalAllowMut
+        globalAllowOtp = globalAllowOtpMut
+        globalAllowService = globalAllowServiceMut
         senderBlock = senderBlockMut
         customGlobalBlock = customGlobalBlockMut
         predefinedBlock = predefinedBlockMut

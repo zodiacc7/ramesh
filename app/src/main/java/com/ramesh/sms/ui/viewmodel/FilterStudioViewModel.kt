@@ -6,9 +6,11 @@ import androidx.lifecycle.viewModelScope
 import com.ramesh.sms.data.db.RameshDatabaseHelper
 import com.ramesh.sms.data.model.FilterAction
 import com.ramesh.sms.data.model.FilterRule
+import com.ramesh.sms.data.model.PredefinedRules
 import com.ramesh.sms.data.model.RuleCategory
 import com.ramesh.sms.data.model.RuleListType
 import com.ramesh.sms.data.model.SenderPreference
+import com.ramesh.sms.engine.FilterResult
 import com.ramesh.sms.engine.RegexTestResult
 import com.ramesh.sms.engine.SmsFilterEngine
 import kotlinx.coroutines.Dispatchers
@@ -58,7 +60,16 @@ data class FilterStudioUiState(
     val simulatedListType: RuleListType = RuleListType.BLOCKLIST,
     val toastMessage: String? = null,
     /** Senders with a per-sender spam/silent/block decision, for the review tab. */
-    val decidedSenders: List<DecidedSender> = emptyList()
+    val decidedSenders: List<DecidedSender> = emptyList(),
+    /** Presets the user deleted: they are absent from [predefinedRules], so they need their own list. */
+    val deletedPresets: List<FilterRule> = emptyList(),
+    /** Sender used by the full-engine run; blank means "no sender", so sender rules are skipped. */
+    val testSender: String = "",
+    /**
+     * What the real engine would do with [testSender] + [testSampleText], including the sender-only
+     * presets (commercial shortcodes, 021 landlines) that a pattern-only test can never reach.
+     */
+    val fullEngineResult: FilterResult? = null
 )
 
 class FilterStudioViewModel(application: Application) : AndroidViewModel(application) {
@@ -66,6 +77,7 @@ class FilterStudioViewModel(application: Application) : AndroidViewModel(applica
     private val dbHelper = RameshDatabaseHelper.getInstance(application)
     private val json = Json { prettyPrint = true; ignoreUnknownKeys = true }
     private var playgroundTestJob: Job? = null
+    private var engineJob: Job? = null
 
     private val _uiState = MutableStateFlow(FilterStudioUiState())
     val uiState: StateFlow<FilterStudioUiState> = _uiState.asStateFlow()
@@ -81,6 +93,7 @@ class FilterStudioViewModel(application: Application) : AndroidViewModel(applica
             val allowlist = all.filter { it.listType == RuleListType.ALLOWLIST }
             val blocklist = all.filter { it.listType == RuleListType.BLOCKLIST }
             val predefined = all.filter { it.isPredefined }
+            val deletedPresets = dbHelper.getDeletedPredefinedRules()
             val decided = dbHelper.getAllSenderPreferences().values
                 .filter { pref ->
                     pref.isBlocked ||
@@ -102,6 +115,7 @@ class FilterStudioViewModel(application: Application) : AndroidViewModel(applica
                 allowlistRules = allowlist,
                 blocklistRules = blocklist,
                 predefinedRules = predefined,
+                deletedPresets = deletedPresets,
                 decidedSenders = decided
             )
         }
@@ -131,6 +145,45 @@ class FilterStudioViewModel(application: Application) : AndroidViewModel(applica
     fun onPlaygroundSampleTextChanged(sample: String) {
         _uiState.value = _uiState.value.copy(testSampleText = sample)
         runPlaygroundTest()
+        runFullEngineTest()
+    }
+
+    fun onPlaygroundSenderChanged(sender: String) {
+        _uiState.value = _uiState.value.copy(testSender = sender)
+        runFullEngineTest()
+    }
+
+    /**
+     * Runs the actual decision chain, not just the pattern, for the current sender and sample.
+     *
+     * The pattern tester cannot answer "will this message be filtered?", because half the presets
+     * (commercial shortcodes, 021 landlines) match the *sender* and a rule can be overridden by an
+     * allowlist preset or a blocked sender. This is the only place that shows the winner.
+     */
+    private fun runFullEngineTest() {
+        val state = _uiState.value
+        val sender = state.testSender.trim()
+        if (sender.isBlank() || state.testSampleText.isBlank()) {
+            _uiState.value = state.copy(fullEngineResult = null)
+            return
+        }
+        engineJob?.cancel()
+        engineJob = viewModelScope.launch {
+            delay(200)
+            val rules = dbHelper.getAllRules()
+            val pref = dbHelper.getSenderPreference(sender)
+            val result = withContext(Dispatchers.Default) {
+                SmsFilterEngine.evaluateMessage(
+                    sender = sender,
+                    body = state.testSampleText,
+                    rules = rules,
+                    senderPreference = pref
+                )
+            }
+            if (sender == _uiState.value.testSender.trim() && state.testSampleText == _uiState.value.testSampleText) {
+                _uiState.value = _uiState.value.copy(fullEngineResult = result)
+            }
+        }
     }
 
     fun onPlaygroundIsRegexChanged(isRegex: Boolean) {
@@ -184,11 +237,36 @@ class FilterStudioViewModel(application: Application) : AndroidViewModel(applica
         listType: RuleListType = _uiState.value.simulatedListType,
         action: FilterAction = _uiState.value.simulatedAction
     ) {
+        addCustomRule(
+            name = name,
+            pattern = _uiState.value.testPattern,
+            isRegex = _uiState.value.isRegex,
+            listType = listType,
+            action = action,
+            description = description
+        )
+    }
+
+    /**
+     * Saves a rule exactly as the add/edit dialogs collected it.
+     *
+     * The add dialog used to write into the playground fields first and then call
+     * [savePlaygroundRuleAsCustom]. That made the dialog mutate the tester behind the user's back,
+     * and it read the values back from state, so two quick edits could save the wrong pattern.
+     */
+    fun addCustomRule(
+        name: String,
+        pattern: String,
+        isRegex: Boolean,
+        listType: RuleListType,
+        action: FilterAction,
+        description: String = ""
+    ) {
         viewModelScope.launch {
             val rule = FilterRule(
                 name = name.ifBlank { if (listType == RuleListType.ALLOWLIST) "Custom Allowlist Filter" else "Custom Blocklist Filter" },
-                pattern = _uiState.value.testPattern,
-                isRegex = _uiState.value.isRegex,
+                pattern = pattern,
+                isRegex = isRegex,
                 action = if (listType == RuleListType.ALLOWLIST) FilterAction.NORMAL else action,
                 listType = listType,
                 isEnabled = true,
@@ -241,6 +319,13 @@ class FilterStudioViewModel(application: Application) : AndroidViewModel(applica
                 var skippedCount = 0
 
                 for (rule in imported) {
+                    // A rule whose regex does not compile never matches: the engine swallows the
+                    // exception and returns false. Importing one silently is worse than refusing
+                    // it, because the rule then sits in the list looking active.
+                    if (rule.isRegex && !SmsFilterEngine.testPattern(rule.pattern, true, "").isValid) {
+                        skippedCount++
+                        continue
+                    }
                     val batchKey = "${rule.listType}_${rule.pattern.trim()}_${rule.action}_${rule.isRegex}_${rule.senderTarget}"
                     val isBatchDuplicate = !seenInBatch.add(batchKey)
 
@@ -271,6 +356,25 @@ class FilterStudioViewModel(application: Application) : AndroidViewModel(applica
             }
         }
     }
+
+    /** Puts one deleted preset back, or every preset when [ruleId] is null. */
+    fun restorePresets(ruleId: Long? = null) {
+        viewModelScope.launch {
+            val restored = dbHelper.restorePredefinedRules(ruleId)
+            loadRules()
+            _uiState.value = _uiState.value.copy(
+                toastMessage = if (restored > 0) {
+                    if (ruleId == null) "All preset rules restored" else "Preset restored"
+                } else {
+                    "Nothing to restore"
+                }
+            )
+        }
+    }
+
+    /** How many shipped presets the user has deleted, so the screen can offer a reset. */
+    val deletedPresetCount: Int
+        get() = PredefinedRules.getDefaultRules().size - _uiState.value.predefinedRules.size
 
     fun clearToast() {
         _uiState.value = _uiState.value.copy(toastMessage = null)

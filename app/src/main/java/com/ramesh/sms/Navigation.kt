@@ -9,8 +9,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.lifecycle.viewmodel.navigation3.rememberViewModelStoreNavEntryDecorator
 import androidx.navigation3.runtime.entryProvider
 import androidx.navigation3.runtime.rememberNavBackStack
+import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
 import androidx.navigation3.ui.NavDisplay
 import com.ramesh.sms.theme.AppearanceStore
 import com.ramesh.sms.theme.conversationEnterTransition
@@ -73,6 +75,15 @@ fun MainNavigation(
 
     NavDisplay(
         backStack = backStack,
+        // Without the ViewModel-store decorator each entry shares one store and a screen's state
+        // outlives its entry; without the saveable decorator a rotation loses what was typed. Both
+        // also matter for `viewModel()` inside an entry: the store decorator scopes the ViewModel to
+        // the entry, so Filter Studio starts clean every time it is opened instead of resuming the
+        // previous tab and playground text.
+        entryDecorators = listOf(
+            rememberSaveableStateHolderNavEntryDecorator(),
+            rememberViewModelStoreNavEntryDecorator()
+        ),
         // Both directions are exact mirrors: the incoming screen slides in while the outgoing one
         // slides away, and the chosen style decides between slide, fade, pop and none.
         transitionSpec = {
