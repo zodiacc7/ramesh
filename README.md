@@ -4,7 +4,7 @@
 
 [English](#english) · [فارسی](#farsi)
 
-[![Version](https://img.shields.io/badge/version-1.1.0_(1101)-blue.svg)](https://github.com/zodiacc7/ramesh/releases)
+[![Version](https://img.shields.io/badge/version-1.1.0_(1010099)-blue.svg)](https://github.com/zodiacc7/ramesh/releases)
 [![License: GPL-3.0](https://img.shields.io/badge/license-GPL--3.0-blue.svg)](LICENSE)
 [![Android 8.0+](https://img.shields.io/badge/Android-8.0%2B-3ddc84.svg)](https://developer.android.com/about/versions/oreo)
 
@@ -25,7 +25,9 @@ get through.
 > Ramesh is an independent app published under the `com.ramesh.sms` package id as a free
 > (GPL-3.0) open-source project.
 
-**Latest stable: 1.0.0 (build 1000); 1.1.0 (build 1101) is the current pre-release.** Release notes live on the
+**Current release: 1.1.0 (build 1010099).** It is the only release besides 1.0.0 (build 1000): the
+pre-release builds that led up to it have been removed from the releases page, so there is one file
+to install instead of a dozen. Release notes live on the
 [releases page](https://github.com/zodiacc7/ramesh/releases) and in
 [`fastlane/metadata/android/en-US/changelogs/`](fastlane/metadata/android/en-US/changelogs);
 design notes are in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md), the open audit in
@@ -129,8 +131,8 @@ Then add the pattern in Filter Studio as a blocklist rule.
 ### Install
 
 1. Download the signed `ramesh-<version>-universal.apk` from
-   [GitHub Releases](https://github.com/zodiacc7/ramesh/releases) (latest stable: **1.0.0**, build 1000;
-   pre-release: **1.1.0**, build 1101).
+   [GitHub Releases](https://github.com/zodiacc7/ramesh/releases) (**1.1.0**, build 1010099; the
+   previous stable, **1.0.0**, build 1000, is still there for anyone upgrading from it).
 2. Install it and open Ramesh.
 3. Grant SMS, contacts and notification permissions.
 4. Accept the prompt to become the default SMS app.
@@ -162,9 +164,10 @@ blocked"*. These are reputation verdicts, not a statement about the code. What t
   later). Builds older than that used the retired key, so those need one uninstall and reinstall;
   `allowBackup="true"` normally restores Ramesh's settings.
 
-**Development builds.** Every push to `main` publishes an unsigned debug APK as the
-[`debug-latest`](https://github.com/zodiacc7/ramesh/releases/tag/debug-latest) pre-release. It uses
-the package id `com.ramesh.sms.dev`, so it installs next to the regular app.
+**Development builds.** Every push to `main` refreshes the rolling
+[`debug-latest`](https://github.com/zodiacc7/ramesh/releases/tag/debug-latest) pre-release with an
+unsigned debug APK (the same binary is attached to the CI run under *Artifacts*). It uses the package
+id `com.ramesh.sms.dev`, so it installs next to the regular app.
 
 **Signed releases.** Pushing a tag that matches `versionName` (for example `1.0.0`) runs the
 release workflow, which builds, signs and publishes `ramesh-<version>-universal.apk` together with
@@ -223,6 +226,10 @@ imported as JSON from Filter Studio at any time.
 
 Issues and pull requests: <https://github.com/zodiacc7/ramesh>.
 
+Ramesh is maintained by its author with AI coding agents. Commits that were co-written by one carry
+a single `Co-authored-by: Arena Agent` trailer, so the history says who wrote what without turning
+the contributor list into a roster of tools.
+
 ### Credits & license
 
 Ramesh is based on [Misga](https://github.com/mirarr-app/Misga) by Mirarr. Its bubble shapes and
@@ -250,7 +257,8 @@ Licensed under the **GNU GPL v3** — see [LICENSE](LICENSE).
 
 > رامش برنامه‌ای مستقل با شناسهٔ بستهٔ `com.ramesh.sms` و پروانهٔ آزاد GPL-3.0 است.
 
-**آخرین نسخهٔ پایدار: ۱.۰.۰ (بیلد ۱۰۰۰)؛ نسخهٔ ۱.۱.۰ (بیلد ۱۱۰۱) پیش‌انتشار فعلی است.** یادداشت نسخه‌ها در
+**نسخهٔ فعلی: ۱.۱.۰ (بیلد ۱۰۱۰۰۹۹).** به‌جز ۱.۰.۰ (بیلد ۱۰۰۰) تنها نسخهٔ موجود است: پیش‌انتشارهایی که به آن
+رسیدند از صفحهٔ ریلیزها حذف شده‌اند تا به‌جای ده‌ها فایل، یک فایل برای نصب باشد. یادداشت نسخه‌ها در
 [صفحهٔ ریلیزها](https://github.com/zodiacc7/ramesh/releases) و پوشهٔ
 [`fastlane/metadata/android/fa-IR/changelogs/`](fastlane/metadata/android/fa-IR/changelogs) است؛
 مستندهای طراحی در [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)، بازبینی در
@@ -352,8 +360,8 @@ Licensed under the **GNU GPL v3** — see [LICENSE](LICENSE).
 ### نصب
 
 ۱. فایل امضاشدهٔ `ramesh-<version>-universal.apk` را از
-   [GitHub Releases](https://github.com/zodiacc7/ramesh/releases) دانلود کنید (آخرین نسخهٔ پایدار: **۱.۰.۰**،
-   بیلد ۱۰۰۰؛ پیش‌انتشار: **۱.۱.۰**، بیلد ۱۱۰۱).
+   [GitHub Releases](https://github.com/zodiacc7/ramesh/releases) دانلود کنید (**۱.۱.۰**، بیلد ۱۰۱۰۰۹۹؛
+   نسخهٔ پایدار پیشین **۱.۰.۰**، بیلد ۱۰۰۰، برای کسانی که از آن ارتقا می‌دهند هم هست).
 ۲. نصب کنید و رامش را باز کنید.
 ۳. دسترسی پیامک، مخاطبین و اعلان را بدهید.
 ۴. درخواست «برنامهٔ پیامک پیش‌فرض» را بپذیرید.
@@ -385,9 +393,10 @@ Licensed under the **GNU GPL v3** — see [LICENSE](LICENSE).
   نصب می‌شود. نسخه‌های قدیمی‌تر با کلید بازنشسته امضا شده‌اند و یک‌بار حذف و نصب لازم دارند؛
   `allowBackup="true"` معمولاً تنظیمات رامش را برمی‌گرداند.
 
-**نسخه‌های آزمایشی.** با هر push روی `main` یک APK دیباگِ امضانشده در پیش‌انتشار
-[`debug-latest`](https://github.com/zodiacc7/ramesh/releases/tag/debug-latest) منتشر می‌شود. شناسهٔ
-بستهٔ آن `com.ramesh.sms.dev` است، پس کنار نسخهٔ معمولی نصب می‌شود.
+**نسخه‌های آزمایشی.** با هر push روی `main`، پیش‌انتشار غلتان
+[`debug-latest`](https://github.com/zodiacc7/ramesh/releases/tag/debug-latest) با یک APK دیباگِ
+امضانشده به‌روز می‌شود (همان فایل در بخش Artifacts اجرای CI هم هست). شناسهٔ بستهٔ آن
+`com.ramesh.sms.dev` است، پس کنار نسخهٔ معمولی نصب می‌شود.
 
 **نسخه‌های امضاشده.** با زدن تگی هم‌نام با `versionName` (مثلاً `1.0.0`) گردش‌کار انتشار اجرا
 می‌شود: فایل `ramesh-<version>-universal.apk` ساخته، امضا و همراه با چکیدهٔ SHA-256 و یادداشت‌های
@@ -445,6 +454,10 @@ JSON قابل خروجی و ورودی هستند.
 ### مشارکت
 
 گزارش خطا و درخواست تغییر: <https://github.com/zodiacc7/ramesh>
+
+رامش را نویسندهٔ آن با کمک عامل‌های هوش مصنوعی نگه‌داری می‌کند. کامیت‌هایی که یکی از این عامل‌ها در
+نوشتنشان شریک بوده یک ترِیلر `Co-authored-by: Arena Agent` دارند، تا تاریخچه بگوید چه کسی چه چیزی
+نوشته، بدون آنکه فهرست مشارکت‌کنندگان به لیست ابزارها تبدیل شود.
 
 ### اعتبار و پروانه
 
