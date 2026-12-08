@@ -88,7 +88,7 @@ import com.ramesh.sms.R
 import com.ramesh.sms.data.model.FilterAction
 import com.ramesh.sms.data.model.FilterRule
 import com.ramesh.sms.data.model.RuleListType
-import com.ramesh.sms.data.model.displayLabel
+import com.ramesh.sms.engine.SmsFilterEngine
 import com.ramesh.sms.theme.PillShape
 import com.ramesh.sms.theme.SquircleCardShape
 import com.ramesh.sms.theme.SquircleMediumShape
@@ -99,6 +99,16 @@ import com.ramesh.sms.ui.viewmodel.FilterStudioUiState
 import com.ramesh.sms.ui.viewmodel.FilterStudioViewModel
 
 private enum class FilterStudioTab { Playground, Allowlist, Blocklist, Presets, Decisions }
+
+/** The action tier as the UI should spell it, in the current language. */
+@Composable
+private fun actionLabel(action: FilterAction): String = stringResource(
+    when (action) {
+        FilterAction.NORMAL -> R.string.filter_action_normal
+        FilterAction.SILENT -> R.string.filter_action_silent
+        FilterAction.SPAM -> R.string.filter_action_spam
+    }
+)
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -216,11 +226,10 @@ fun FilterStudioScreen(
                 ) {
                     Icon(
                         Icons.Default.Add,
-                        contentDescription = if (selectedTab == FilterStudioTab.Allowlist) {
-                            "Add Allowlist Rule"
-                        } else {
-                            "Add Blocklist Rule"
-                        }
+                        contentDescription = stringResource(
+                            if (selectedTab == FilterStudioTab.Allowlist) R.string.filter_add_allowlist_rule
+                            else R.string.filter_add_blocklist_rule
+                        )
                     )
                 }
             }
@@ -309,6 +318,7 @@ fun FilterStudioScreen(
                     state = state,
                     onPatternChange = viewModel::onPlaygroundPatternChanged,
                     onSampleChange = viewModel::onPlaygroundSampleTextChanged,
+                    onSenderChange = viewModel::onPlaygroundSenderChanged,
                     onActionChange = viewModel::onPlaygroundActionChanged,
                     onListTypeChange = viewModel::onPlaygroundListTypeChanged,
                     onPresetSelect = viewModel::setSamplePreset,
@@ -328,6 +338,9 @@ fun FilterStudioScreen(
                 )
                 FilterStudioTab.Presets -> PredefinedRulesTab(
                     rules = state.predefinedRules,
+                    deletedPresets = state.deletedPresets,
+                    onRestore = { ruleId -> viewModel.restorePresets(ruleId) },
+                    onRestoreAll = { viewModel.restorePresets(null) },
                     onToggle = viewModel::toggleRule,
                     onEdit = { editingRule = it },
                     onDelete = { ruleToDelete = it }
@@ -460,7 +473,7 @@ fun FilterStudioScreen(
                                         selected = selectedAction == act,
                                         onClick = { selectedAction = act }
                                     )
-                                    Text(act.displayLabel, style = MaterialTheme.typography.labelSmall)
+                                    Text(actionLabel(act), style = MaterialTheme.typography.labelSmall)
                                 }
                             }
                         }
@@ -512,13 +525,10 @@ fun FilterStudioScreen(
             initialListType = initialAddListType,
             onDismiss = { showAddDialog = false },
             onSave = { pattern, isRegex, action, name, listType ->
-                viewModel.onPlaygroundPatternChanged(pattern)
-                viewModel.onPlaygroundIsRegexChanged(isRegex)
-                viewModel.onPlaygroundActionChanged(action)
-                viewModel.onPlaygroundListTypeChanged(listType)
-                viewModel.savePlaygroundRuleAsCustom(
+                viewModel.addCustomRule(
                     name = name,
-                    description = "",
+                    pattern = pattern,
+                    isRegex = isRegex,
                     listType = listType,
                     action = action
                 )
@@ -590,6 +600,7 @@ private fun PlaygroundTab(
     state: FilterStudioUiState,
     onPatternChange: (String) -> Unit,
     onSampleChange: (String) -> Unit,
+    onSenderChange: (String) -> Unit,
     onActionChange: (FilterAction) -> Unit,
     onListTypeChange: (RuleListType) -> Unit,
     onPresetSelect: (String, String, RuleListType) -> Unit,
@@ -760,6 +771,72 @@ private fun PlaygroundTab(
 
             Spacer(modifier = Modifier.height(12.dp))
 
+            // Sender input: half the shipped presets match the *number*, not the text, so without
+            // this the tester could never show why 10001234 is filtered or why +98 912... is not.
+            OutlinedTextField(
+                value = state.testSender,
+                onValueChange = onSenderChange,
+                label = { Text(stringResource(R.string.filter_playground_sender)) },
+                singleLine = true,
+                textStyle = LocalTextStyle.current.contentAware(),
+                shape = MaterialTheme.shapes.medium,
+                colors = OutlinedTextFieldDefaults.colors(
+                    focusedBorderColor = MaterialTheme.colorScheme.primary,
+                    unfocusedBorderColor = MaterialTheme.colorScheme.outlineVariant
+                ),
+                modifier = Modifier.fillMaxWidth()
+            )
+
+            state.fullEngineResult?.let { verdict ->
+                Spacer(modifier = Modifier.height(10.dp))
+                Surface(
+                    shape = SquircleMediumShape,
+                    color = if (verdict.isSenderBlocked) {
+                        MaterialTheme.colorScheme.errorContainer
+                    } else {
+                        MaterialTheme.colorScheme.secondaryContainer
+                    },
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(modifier = Modifier.padding(12.dp)) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Icon(
+                                imageVector = if (verdict.action == FilterAction.NORMAL) {
+                                    Icons.Default.CheckCircle
+                                } else {
+                                    Icons.Default.Shield
+                                },
+                                contentDescription = null,
+                                modifier = Modifier.size(18.dp),
+                                tint = if (verdict.isSenderBlocked) {
+                                    MaterialTheme.colorScheme.onErrorContainer
+                                } else {
+                                    MaterialTheme.colorScheme.onSecondaryContainer
+                                }
+                            )
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text(
+                                text = actionLabel(verdict.action),
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.Bold
+                            )
+                        }
+                        Spacer(modifier = Modifier.height(4.dp))
+                        Text(
+                            text = when {
+                                verdict.isSenderBlocked -> stringResource(R.string.filter_playground_blocked)
+                                verdict.matchedRuleName != null ->
+                                    stringResource(R.string.filter_playground_winner, verdict.matchedRuleName)
+                                else -> stringResource(R.string.filter_playground_no_rule)
+                            },
+                            style = MaterialTheme.typography.bodySmall
+                        )
+                    }
+                }
+            }
+
+            Spacer(modifier = Modifier.height(12.dp))
+
             // Sample SMS Text Input
             OutlinedTextField(
                 value = state.testSampleText,
@@ -829,7 +906,7 @@ private fun PlaygroundTab(
                                 text = if (state.simulatedListType == RuleListType.ALLOWLIST) {
                                     stringResource(R.string.filter_allowlist_badge)
                                 } else {
-                                    stringResource(R.string.filter_blocklist_badge, state.simulatedAction.displayLabel)
+                                    stringResource(R.string.filter_blocklist_badge, actionLabel(state.simulatedAction))
                                 },
                                 style = MaterialTheme.typography.labelMedium,
                                 fontWeight = FontWeight.Bold,
@@ -923,7 +1000,7 @@ private fun PlaygroundTab(
                                             onClick = { onActionChange(act) }
                                         )
                                         Text(
-                                            text = act.displayLabel,
+                                            text = actionLabel(act),
                                             style = MaterialTheme.typography.labelSmall,
                                             fontWeight = if (state.simulatedAction == act) FontWeight.Bold else FontWeight.Normal
                                         )
@@ -962,6 +1039,82 @@ private fun PlaygroundTab(
     }
 }
 
+/**
+ * Matches a rule against the search box.
+ *
+ * `pattern` is included on purpose: the way to find "the rule with the لغو regex" is to type part
+ * of the regex, and with 26 shipped blocklist presets scrolling was the only option before.
+ */
+@Composable
+private fun rememberFilteredRules(rules: List<FilterRule>, query: String, enabledOnly: Boolean): List<FilterRule> =
+    remember(rules, query, enabledOnly) {
+        val needle = query.trim()
+        rules.filter { rule ->
+            (!enabledOnly || rule.isEnabled) && (
+                needle.isBlank() ||
+                    rule.name.contains(needle, ignoreCase = true) ||
+                    rule.pattern.contains(needle, ignoreCase = true) ||
+                    rule.description.contains(needle, ignoreCase = true)
+                )
+        }
+    }
+
+@Composable
+private fun RuleSearchBar(
+    query: String,
+    onQueryChange: (String) -> Unit,
+    enabledOnly: Boolean,
+    onEnabledOnlyChange: (Boolean) -> Unit,
+    trailing: @Composable (() -> Unit)? = null
+) {
+    Column(modifier = Modifier.fillMaxWidth()) {
+        OutlinedTextField(
+            value = query,
+            onValueChange = onQueryChange,
+            singleLine = true,
+            placeholder = { Text(stringResource(R.string.filter_search_rules)) },
+            leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
+            textStyle = LocalTextStyle.current.contentAware(),
+            shape = MaterialTheme.shapes.medium,
+            modifier = Modifier.fillMaxWidth()
+        )
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(top = 6.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            FilterChip(
+                selected = enabledOnly,
+                onClick = { onEnabledOnlyChange(!enabledOnly) },
+                label = { Text(stringResource(R.string.filter_only_enabled)) },
+                shape = PillShape
+            )
+            if (trailing != null) {
+                Spacer(modifier = Modifier.weight(1f))
+                trailing()
+            }
+        }
+    }
+}
+
+@Composable
+private fun EmptyRules(searching: Boolean, fallback: Int) {
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(32.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        Text(
+            text = stringResource(if (searching) R.string.filter_no_rules_found else fallback),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.outline,
+            textAlign = TextAlign.Center
+        )
+    }
+}
+
 @Composable
 private fun AllowlistTab(
     rules: List<FilterRule>,
@@ -969,6 +1122,10 @@ private fun AllowlistTab(
     onEdit: (FilterRule) -> Unit,
     onDelete: (FilterRule) -> Unit
 ) {
+    var query by remember { mutableStateOf("") }
+    var enabledOnly by remember { mutableStateOf(false) }
+    val visible = rememberFilteredRules(rules, query, enabledOnly)
+
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(16.dp),
@@ -1010,23 +1167,19 @@ private fun AllowlistTab(
             }
         }
 
-        if (rules.isEmpty()) {
-            item {
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(32.dp),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Text(
-                        text = stringResource(R.string.filter_empty_allowlist),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.outline
-                    )
-                }
-            }
+        item {
+            RuleSearchBar(
+                query = query,
+                onQueryChange = { query = it },
+                enabledOnly = enabledOnly,
+                onEnabledOnlyChange = { enabledOnly = it }
+            )
+        }
+
+        if (visible.isEmpty()) {
+            item { EmptyRules(searching = query.isNotBlank() || enabledOnly, fallback = R.string.filter_empty_allowlist) }
         } else {
-            items(rules, key = { it.id }) { rule ->
+            items(visible, key = { it.id }) { rule ->
                 RuleCard(
                     rule = rule,
                     onToggle = { onToggle(rule, it) },
@@ -1045,28 +1198,28 @@ private fun BlocklistTab(
     onEdit: (FilterRule) -> Unit,
     onDelete: (FilterRule) -> Unit
 ) {
+    var query by remember { mutableStateOf("") }
+    var enabledOnly by remember { mutableStateOf(false) }
+    val visible = rememberFilteredRules(rules, query, enabledOnly)
+
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(16.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
-        if (rules.isEmpty()) {
-            item {
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(32.dp),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Text(
-                        text = stringResource(R.string.filter_empty_blocklist),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.outline
-                    )
-                }
-            }
+        item {
+            RuleSearchBar(
+                query = query,
+                onQueryChange = { query = it },
+                enabledOnly = enabledOnly,
+                onEnabledOnlyChange = { enabledOnly = it }
+            )
+        }
+
+        if (visible.isEmpty()) {
+            item { EmptyRules(searching = query.isNotBlank() || enabledOnly, fallback = R.string.filter_empty_blocklist) }
         } else {
-            items(rules, key = { it.id }) { rule ->
+            items(visible, key = { it.id }) { rule ->
                 RuleCard(
                     rule = rule,
                     onToggle = { onToggle(rule, it) },
@@ -1081,10 +1234,17 @@ private fun BlocklistTab(
 @Composable
 private fun PredefinedRulesTab(
     rules: List<FilterRule>,
+    deletedPresets: List<FilterRule>,
     onToggle: (FilterRule, Boolean) -> Unit,
     onEdit: (FilterRule) -> Unit,
-    onDelete: (FilterRule) -> Unit
+    onDelete: (FilterRule) -> Unit,
+    onRestore: (Long) -> Unit,
+    onRestoreAll: () -> Unit
 ) {
+    var query by remember { mutableStateOf("") }
+    var enabledOnly by remember { mutableStateOf(false) }
+    val visible = rememberFilteredRules(rules, query, enabledOnly)
+
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(16.dp),
@@ -1117,13 +1277,83 @@ private fun PredefinedRulesTab(
             }
         }
 
-        items(rules, key = { it.id }) { rule ->
-            RuleCard(
-                rule = rule,
-                onToggle = { onToggle(rule, it) },
-                onEdit = { onEdit(rule) },
-                onDelete = { onDelete(rule) }
+        item {
+            RuleSearchBar(
+                query = query,
+                onQueryChange = { query = it },
+                enabledOnly = enabledOnly,
+                onEnabledOnlyChange = { enabledOnly = it },
+                trailing = if (deletedPresets.isNotEmpty()) {
+                    {
+                        TextButton(onClick = onRestoreAll) {
+                            Text(
+                                text = stringResource(R.string.filter_restore_all_presets),
+                                style = MaterialTheme.typography.labelMedium,
+                                fontWeight = FontWeight.Bold
+                            )
+                        }
+                    }
+                } else {
+                    null
+                }
             )
+        }
+
+        if (visible.isEmpty()) {
+            item { EmptyRules(searching = query.isNotBlank() || enabledOnly, fallback = R.string.filter_empty_blocklist) }
+        } else {
+            items(visible, key = { it.id }) { rule ->
+                RuleCard(
+                    rule = rule,
+                    onToggle = { onToggle(rule, it) },
+                    onEdit = { onEdit(rule) },
+                    onDelete = { onDelete(rule) }
+                )
+            }
+        }
+
+        // Deleted presets are absent from `rules`, so without this list "delete" was a one-way door
+        // with no visible remainder: the rule simply stopped existing.
+        if (deletedPresets.isNotEmpty()) {
+            item {
+                Text(
+                    text = stringResource(R.string.filter_restore_all_presets),
+                    style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.outline,
+                    fontWeight = FontWeight.SemiBold,
+                    modifier = Modifier.padding(top = 12.dp)
+                )
+            }
+            items(deletedPresets, key = { it.id }) { rule ->
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(vertical = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = rule.name,
+                            style = MaterialTheme.typography.bodyMedium.contentAware(),
+                            fontWeight = FontWeight.SemiBold
+                        )
+                        Text(
+                            text = rule.pattern,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.outline,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                    TextButton(onClick = { onRestore(rule.id) }) {
+                        Text(
+                            text = stringResource(R.string.filter_restore_preset),
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
+                }
+            }
         }
     }
 }
@@ -1238,7 +1468,7 @@ private fun RuleCard(
                             modifier = Modifier.padding(start = 4.dp)
                         ) {
                             Text(
-                                text = rule.action.displayLabel,
+                                text = actionLabel(rule.action),
                                 style = MaterialTheme.typography.labelSmall,
                                 fontWeight = FontWeight.Bold,
                                 modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
@@ -1290,13 +1520,23 @@ private fun EditRuleDialog(
     var selectedListType by remember { mutableStateOf(rule.listType) }
     var selectedAction by remember { mutableStateOf(rule.action) }
     var isRegex by remember { mutableStateOf(rule.isRegex) }
+    // Validating as the user types is the only thing that stops a rule that can never match from
+    // being saved: an invalid regex fails silently inside the engine, so the rule would look
+    // enabled and do nothing.
+    val patternCheck = remember(pattern, isRegex) {
+        if (pattern.isBlank()) null else SmsFilterEngine.testPattern(pattern, isRegex, "")
+    }
+    val isPatternValid = pattern.isNotBlank() && patternCheck?.isValid != false
 
     AlertDialog(
         onDismissRequest = onDismiss,
         shape = SquircleCardShape,
         title = {
             Text(
-                text = if (rule.isPredefined) "Edit Preset Rule" else "Edit Custom Rule",
+                text = stringResource(
+                    if (rule.isPredefined) R.string.filter_edit_preset_title
+                    else R.string.filter_edit_custom_title
+                ),
                 fontWeight = FontWeight.Bold
             )
         },
@@ -1318,6 +1558,12 @@ private fun EditRuleDialog(
                     value = pattern,
                     onValueChange = { pattern = it },
                     label = { Text(if (isRegex) stringResource(R.string.filter_regex_pattern) else stringResource(R.string.filter_pattern_plain)) },
+                    isError = patternCheck?.isValid == false,
+                    supportingText = patternCheck?.let { check ->
+                        if (check.isValid) null else {
+                            { Text(stringResource(R.string.filter_pattern_invalid, check.errorMessage.orEmpty()), color = MaterialTheme.colorScheme.error) }
+                        }
+                    },
                     textStyle = LocalTextStyle.current.contentAware(),
                     shape = MaterialTheme.shapes.medium,
                     modifier = Modifier.fillMaxWidth()
@@ -1398,7 +1644,7 @@ private fun EditRuleDialog(
                                     onClick = { selectedAction = act }
                                 )
                                 Text(
-                                    text = act.displayLabel,
+                                    text = actionLabel(act),
                                     style = MaterialTheme.typography.labelSmall,
                                     fontWeight = if (selectedAction == act) FontWeight.Bold else FontWeight.Normal
                                 )
@@ -1410,8 +1656,9 @@ private fun EditRuleDialog(
         },
         confirmButton = {
             FilledTonalButton(
+                enabled = name.isNotBlank() && isPatternValid,
                 onClick = {
-                    if (name.isNotBlank() && pattern.isNotBlank()) {
+                    if (name.isNotBlank() && isPatternValid) {
                         onSave(
                             rule.copy(
                                 name = name,
@@ -1447,6 +1694,10 @@ fun AddGlobalRuleDialog(
     var isRegex by remember { mutableStateOf(true) }
     var listType by remember { mutableStateOf(initialListType) }
     var action by remember { mutableStateOf(if (initialListType == RuleListType.ALLOWLIST) FilterAction.NORMAL else FilterAction.SPAM) }
+    val patternCheck = remember(pattern, isRegex) {
+        if (pattern.isBlank()) null else SmsFilterEngine.testPattern(pattern, isRegex, "")
+    }
+    val isPatternValid = pattern.isNotBlank() && patternCheck?.isValid != false
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -1454,9 +1705,9 @@ fun AddGlobalRuleDialog(
         title = {
             Text(
                 text = when {
-                    !targetAddress.isNullOrBlank() -> "Rule for $targetAddress"
-                    listType == RuleListType.ALLOWLIST -> "New Allowlist Rule"
-                    else -> "New Blocklist Rule"
+                    !targetAddress.isNullOrBlank() -> stringResource(R.string.filter_rule_for_sender, targetAddress)
+                    listType == RuleListType.ALLOWLIST -> stringResource(R.string.filter_new_allowlist_title)
+                    else -> stringResource(R.string.filter_new_blocklist_title)
                 },
                 fontWeight = FontWeight.Bold
             )
@@ -1483,12 +1734,35 @@ fun AddGlobalRuleDialog(
                 OutlinedTextField(
                     value = pattern,
                     onValueChange = { pattern = it },
-                    label = { Text(stringResource(R.string.filter_regex_pattern)) },
+                    label = {
+                        Text(
+                            stringResource(
+                                if (isRegex) R.string.filter_regex_pattern
+                                else R.string.filter_pattern_plain_label
+                            )
+                        )
+                    },
+                    isError = patternCheck?.isValid == false,
+                    supportingText = patternCheck?.let { check ->
+                        if (check.isValid) null else {
+                            { Text(stringResource(R.string.filter_pattern_invalid, check.errorMessage.orEmpty()), color = MaterialTheme.colorScheme.error) }
+                        }
+                    },
                     textStyle = LocalTextStyle.current.contentAware(),
                     shape = MaterialTheme.shapes.medium,
                     modifier = Modifier.fillMaxWidth()
                 )
-                Spacer(modifier = Modifier.height(12.dp))
+                Spacer(modifier = Modifier.height(8.dp))
+
+                // Choosing plain text has to be possible here too: typing "وام فوری" with regex on
+                // is an unbalanced parenthesis, and that rule could never match.
+                FilterChip(
+                    selected = isRegex,
+                    onClick = { isRegex = !isRegex },
+                    label = { Text(stringResource(R.string.filter_regex_word)) },
+                    shape = PillShape
+                )
+                Spacer(modifier = Modifier.height(10.dp))
 
                 Text(
                     text = stringResource(R.string.filter_list_classification),
@@ -1536,7 +1810,7 @@ fun AddGlobalRuleDialog(
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 RadioButton(selected = action == act, onClick = { action = act })
                                 Text(
-                                    text = act.displayLabel,
+                                    text = actionLabel(act),
                                     style = MaterialTheme.typography.labelSmall,
                                     fontWeight = if (action == act) FontWeight.Bold else FontWeight.Normal
                                 )
@@ -1548,8 +1822,9 @@ fun AddGlobalRuleDialog(
         },
         confirmButton = {
             FilledTonalButton(
+                enabled = isPatternValid,
                 onClick = {
-                    if (pattern.isNotBlank()) {
+                    if (isPatternValid) {
                         onSave(pattern, isRegex, action, name, listType)
                     }
                 },

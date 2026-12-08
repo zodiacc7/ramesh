@@ -4,7 +4,7 @@
 
 [English](#english) · [فارسی](#farsi)
 
-[![Version](https://img.shields.io/badge/version-1.1.0_(1010099)-blue.svg)](https://github.com/zodiacc7/ramesh/releases)
+[![Version](https://img.shields.io/badge/version-1.1.1.01_(1010101)-orange.svg)](https://github.com/zodiacc7/ramesh/releases)
 [![License: GPL-3.0](https://img.shields.io/badge/license-GPL--3.0-blue.svg)](LICENSE)
 [![Android 8.0+](https://img.shields.io/badge/Android-8.0%2B-3ddc84.svg)](https://developer.android.com/about/versions/oreo)
 
@@ -25,9 +25,9 @@ get through.
 > Ramesh is an independent app published under the `com.ramesh.sms` package id as a free
 > (GPL-3.0) open-source project.
 
-**Current release: 1.1.0 (build 1010099).** It is the only release besides 1.0.0 (build 1000): the
-pre-release builds that led up to it have been removed from the releases page, so there is one file
-to install instead of a dozen. Release notes live on the
+**Latest stable: 1.1.0 (build 1010099). Current pre-release: 1.1.1.01 (build 1010101).** The
+pre-releases that led up to 1.1.0 were removed from the releases page, so the stable line has one
+file to install. Release notes live on the
 [releases page](https://github.com/zodiacc7/ramesh/releases) and in
 [`fastlane/metadata/android/en-US/changelogs/`](fastlane/metadata/android/en-US/changelogs);
 design notes are in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md), the open audit in
@@ -131,8 +131,9 @@ Then add the pattern in Filter Studio as a blocklist rule.
 ### Install
 
 1. Download the signed `ramesh-<version>-universal.apk` from
-   [GitHub Releases](https://github.com/zodiacc7/ramesh/releases) (**1.1.0**, build 1010099; the
-   previous stable, **1.0.0**, build 1000, is still there for anyone upgrading from it).
+   [GitHub Releases](https://github.com/zodiacc7/ramesh/releases) — pick **1.1.1.01** (build 1010101,
+   pre-release) for the newest fixes, or **1.1.0** (build 1010099) for the stable line. The first
+   stable, **1.0.0** (build 1000), is still there for anyone upgrading from it.
 2. Install it and open Ramesh.
 3. Grant SMS, contacts and notification permissions.
 4. Accept the prompt to become the default SMS app.
@@ -222,6 +223,24 @@ imported as JSON from Filter Studio at any time.
 - Messages and rules stay on the device.
 - Contact photos and wallpapers are read only when you pick them, through the system picker.
 
+### Filter Studio
+
+Settings → *Filter Studio* is where every filtering decision is visible and reversible:
+
+- **Allowlist** rules always win: login codes, banking second passwords, and sender-specific rules.
+- **Blocklist** rules filter in two tiers: *Spam* (no notification, collapsed in the chat) and *Silent*
+  (delivered, but no sound).
+- **Presets** are the shipped Iranian rules (34 of them). They can be edited, disabled or deleted, and
+  deleted presets stay listed at the bottom of the tab with a *Restore* button.
+- **Decisions** lists every number you marked as spam, silent or blocked from a conversation, with a
+  one-tap way back to normal.
+- **Playground** tests a regex, and — when you give it a sender — runs the real engine so you can see
+  which rule wins for a given number and text.
+
+The decision order is: sender allowlist → blocked sender's own codes → blocked sender → keyword
+allowlist (service notices) → *no spam for contacts* → sender blocklist → custom blocklist →
+presets → per-sender default → normal.
+
 ### Contributing
 
 Issues and pull requests: <https://github.com/zodiacc7/ramesh>.
@@ -257,8 +276,8 @@ Licensed under the **GNU GPL v3** — see [LICENSE](LICENSE).
 
 > رامش برنامه‌ای مستقل با شناسهٔ بستهٔ `com.ramesh.sms` و پروانهٔ آزاد GPL-3.0 است.
 
-**نسخهٔ فعلی: ۱.۱.۰ (بیلد ۱۰۱۰۰۹۹).** به‌جز ۱.۰.۰ (بیلد ۱۰۰۰) تنها نسخهٔ موجود است: پیش‌انتشارهایی که به آن
-رسیدند از صفحهٔ ریلیزها حذف شده‌اند تا به‌جای ده‌ها فایل، یک فایل برای نصب باشد. یادداشت نسخه‌ها در
+**آخرین نسخهٔ پایدار: ۱.۱.۰ (بیلد ۱۰۱۰۰۹۹). پیش‌انتشار فعلی: ۱.۱.۱.۰۱ (بیلد ۱۰۱۰۱۰۱).** پیش‌انتشارهایی که به
+۱.۱.۰ رسیدند از صفحهٔ ریلیزها حذف شده‌اند تا خط پایدار یک فایل برای نصب داشته باشد. یادداشت نسخه‌ها در
 [صفحهٔ ریلیزها](https://github.com/zodiacc7/ramesh/releases) و پوشهٔ
 [`fastlane/metadata/android/fa-IR/changelogs/`](fastlane/metadata/android/fa-IR/changelogs) است؛
 مستندهای طراحی در [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)، بازبینی در
@@ -360,8 +379,9 @@ Licensed under the **GNU GPL v3** — see [LICENSE](LICENSE).
 ### نصب
 
 ۱. فایل امضاشدهٔ `ramesh-<version>-universal.apk` را از
-   [GitHub Releases](https://github.com/zodiacc7/ramesh/releases) دانلود کنید (**۱.۱.۰**، بیلد ۱۰۱۰۰۹۹؛
-   نسخهٔ پایدار پیشین **۱.۰.۰**، بیلد ۱۰۰۰، برای کسانی که از آن ارتقا می‌دهند هم هست).
+   [GitHub Releases](https://github.com/zodiacc7/ramesh/releases) دانلود کنید — برای تازه‌ترین اصلاحات
+   **۱.۱.۱.۰۱** (بیلد ۱۰۱۰۱۰۱، پیش‌انتشار) و برای خط پایدار **۱.۱.۰** (بیلد ۱۰۱۰۰۹۹). اولین نسخهٔ پایدار
+   **۱.۰.۰** (بیلد ۱۰۰۰) هم برای کسانی که از آن ارتقا می‌دهند موجود است.
 ۲. نصب کنید و رامش را باز کنید.
 ۳. دسترسی پیامک، مخاطبین و اعلان را بدهید.
 ۴. درخواست «برنامهٔ پیامک پیش‌فرض» را بپذیرید.
@@ -450,6 +470,24 @@ JSON قابل خروجی و ورودی هستند.
 - بدون دسترسی اینترنت، بدون تحلیل‌گر، بدون تبلیغات و بدون کتابخانهٔ شخص ثالث.
 - پیام‌ها و قوانین فقط روی دستگاه می‌مانند.
 - عکس مخاطب و پس‌زمینه فقط وقتی خودتان انتخاب کنید و از طریق انتخاب‌گر سیستم خوانده می‌شوند.
+
+### استودیوی فیلتر
+
+تنظیمات → «استودیوی فیلتر» جایی است که هر تصمیم فیلتر دیده و برگردانده می‌شود:
+
+- قواعد **مجاز** همیشه برنده‌اند: کدهای ورود، رمز دوم بانکی و قواعد مخصوص یک فرستنده.
+- قواعد **مسدود** در دو سطح فیلتر می‌کنند: «اسپم» (بی‌اعلان، جمع‌شده در گفتگو) و «سایلنت» (می‌رسد،
+  ولی بی‌صدا).
+- **پیش‌تنظیم‌ها** همان قواعد آمادهٔ ایرانی‌اند (۳۴ قاعده). می‌شود ویرایش، خاموش یا حذفشان کرد، و
+  پیش‌تنظیم‌های حذف‌شده پایین همان تب با دکمهٔ «بازگردانی» می‌مانند.
+- **تصمیم‌ها** هر شماره‌ای را که از داخل گفتگو اسپم، سایلنت یا مسدود کرده‌اید فهرست می‌کند، با راه
+  یک‌ضربه‌ای بازگشت به حالت عادی.
+- **آزمایش** یک عبارت منظم را می‌آزماید، و اگر شمارهٔ فرستنده را هم بدهید موتور واقعی را اجرا می‌کند
+  تا ببینید برای آن شماره و متن کدام قاعده برنده است.
+
+ترتیب تصمیم: مجازِ فرستنده → کدهای خودِ فرستندهٔ مسدود → فرستندهٔ مسدود → مجازِ کلیدواژه‌ای
+(اطلاع‌رسانی) → «بدون اسپم برای مخاطبین» → مسدودِ فرستنده → مسدودِ سفارشی → پیش‌تنظیم‌ها → اقدام
+پیش‌فرض فرستنده → عادی.
 
 ### مشارکت
 

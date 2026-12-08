@@ -536,4 +536,200 @@ l.snpy.ir/iouvc"""
             nonContactResult.action
         )
     }
+
+    @Test
+    fun testInternationalFormatsOfShortcodesAndLandlinesAreStillSpam() {
+        // The engine normalises the sender before matching, so a preset written for `+98...` or
+        // `0...` has to survive the canonical form (`9810001234`, `982188776655`). This is the
+        // regression that made every +98 shortcode slip through.
+        val rules = PredefinedRules.getDefaultRules()
+        listOf("+9810001234", "9810001234", "010001234", "+982188776655", "982188776655", "02188776655")
+            .forEach { sender ->
+                val result = SmsFilterEngine.evaluateMessage(
+                    sender = sender,
+                    body = "سلام، اطلاع‌رسانی",
+                    rules = rules,
+                    senderPreference = null
+                )
+                assertEquals("Expected $sender to be filtered as spam", FilterAction.SPAM, result.action)
+            }
+    }
+
+    @Test
+    fun testCommercialShortcode3333IsCovered() {
+        val rules = PredefinedRules.getDefaultRules()
+        val result = SmsFilterEngine.evaluateMessage(
+            sender = "33331234",
+            body = "سلام",
+            rules = rules,
+            senderPreference = null
+        )
+        assertEquals("3333 is a commercial prefix and must be filtered", FilterAction.SPAM, result.action)
+    }
+
+    @Test
+    fun testEnglishOtpKeywordsWithPersianDigitsAreAllowlisted() {
+        val rules = PredefinedRules.getDefaultRules()
+        listOf("OTP: ۱۲۳۴۵۶", "Code: ۵۹۲۱۰۴").forEach { sample ->
+            val result = SmsFilterEngine.evaluateMessage(
+                sender = "+9810001234",
+                body = sample,
+                rules = rules,
+                senderPreference = null
+            )
+            assertEquals("Expected '$sample' to stay normal", FilterAction.NORMAL, result.action)
+            assertTrue("Expected '$sample' to be allowlisted", result.isAllowlisted)
+        }
+    }
+
+    @Test
+    fun testActivationPasswordWithColonIsAllowlistedOverKeywordBlocklist() {
+        // "رمز فعالسازی: 619283" is a banking second password. The word فعالسازی alone made it spam.
+        val rules = PredefinedRules.getDefaultRules()
+        val result = SmsFilterEngine.evaluateMessage(
+            sender = "10008899",
+            body = "بانک سپه: رمز فعالسازی: 619283 جهت ورود به همراه بانک",
+            rules = rules,
+            senderPreference = null
+        )
+        assertEquals(
+            "A رمز فعالسازی: code must be allowlisted over the فعالسازی keyword rule",
+            FilterAction.NORMAL,
+            result.action
+        )
+        assertTrue(result.isAllowlisted)
+    }
+
+    @Test
+    fun testOrdinaryUseOfLaghvIsNotSpam() {
+        // A cancellation notice or a friend saying "cancel my subscription" is not an opt-out
+        // advert. The rule now needs the actual opt-out shape (لغو ۱۱, لغو 2, ارسال عدد).
+        val rules = PredefinedRules.getDefaultRules()
+        listOf(
+            "بلیط شما لغو شد",
+            "فاکتور شما لغو گردید، مبلغ برگشت خورد",
+            "لطفا اشتراک من را لغو کنید"
+        ).forEach { body ->
+            val result = SmsFilterEngine.evaluateMessage(
+                sender = "+989121234567",
+                body = body,
+                rules = rules,
+                senderPreference = null
+            )
+            assertEquals("'$body' must not be treated as spam", FilterAction.NORMAL, result.action)
+        }
+
+        val optOut = SmsFilterEngine.evaluateMessage(
+            sender = "+989121234567",
+            body = "جهت انصراف لغو ۱۱ را ارسال فرمایید",
+            rules = rules,
+            senderPreference = null
+        )
+        assertEquals("A real opt-out instruction must still be spam", FilterAction.SPAM, optOut.action)
+    }
+
+    @Test
+    fun testBlockedSenderBeatsServiceAllowlist() {
+        // The service allowlist presets are keyword based (مرسوله, مهلت استفاده). They used to run
+        // before the block check, so blocking a shortcode did not stop its messages from alerting
+        // whenever they happened to contain one of those words.
+        val rules = PredefinedRules.getDefaultRules()
+        val blocked = com.ramesh.sms.data.model.SenderPreference(
+            address = "+989120000000",
+            isBlocked = true
+        )
+        val result = SmsFilterEngine.evaluateMessage(
+            sender = "+989120000000",
+            body = "مرسوله شما فردا تحویل داده می‌شود",
+            rules = rules,
+            senderPreference = blocked
+        )
+        assertEquals("A blocked sender must stay blocked", FilterAction.SPAM, result.action)
+        assertTrue(result.isSenderBlocked)
+    }
+
+    @Test
+    fun testBlockedSenderStillGetsOtpCodes() {
+        // The exception is deliberate: a login code from a blocked shortcode is still a code.
+        val rules = PredefinedRules.getDefaultRules()
+        val blocked = com.ramesh.sms.data.model.SenderPreference(
+            address = "10001234",
+            isBlocked = true
+        )
+        val result = SmsFilterEngine.evaluateMessage(
+            sender = "10001234",
+            body = "کد تایید شما: ۴۸۲۹۱۳",
+            rules = rules,
+            senderPreference = blocked
+        )
+        assertEquals("An OTP must survive the block", FilterAction.NORMAL, result.action)
+        assertTrue(result.isAllowlisted)
+    }
+
+    @Test
+    fun testSenderTargetedAllowlistStillBeatsBlock() {
+        // The narrow exception that must survive: a code from a sender the user allowlisted is still
+        // delivered even if the same sender is blocked.
+        val rules = PredefinedRules.getDefaultRules()
+        val blocked = com.ramesh.sms.data.model.SenderPreference(
+            address = "+989120000000",
+            isBlocked = true
+        )
+        val result = SmsFilterEngine.evaluateMessage(
+            sender = "+989120000000",
+            body = "رمز پویا: 918234",
+            rules = rules,
+            senderPreference = blocked
+        )
+        assertEquals("A banking code must still be allowlisted", FilterAction.NORMAL, result.action)
+        assertTrue(result.isAllowlisted)
+    }
+
+    @Test
+    fun testIrancellMarathonAndNumberlandRules() {
+        val rules = PredefinedRules.getDefaultRules()
+        val marathon = rules.first { it.id == -27L }
+        listOf(
+            "در ماراتن جوایز شرکت کنید: https://my.irancell.ir/marathon",
+            "ماراتن ایرانسل آغاز شد",
+            "IRANCELL MARATHON: شرکت در ماراتن"
+        ).forEach { sample ->
+            assertTrue(
+                "Marathon promo should match: $sample",
+                SmsFilterEngine.testPattern(marathon.pattern, true, sample).isMatch
+            )
+        }
+        listOf("ماراتن ورزشی تهران فردا صبح برگزار می‌شود.", "مسابقه ماراتن بین‌المللی کیش")
+            .forEach { sample ->
+                assertFalse(
+                    "A plain sports marathon must not match: $sample",
+                    SmsFilterEngine.testPattern(marathon.pattern, true, sample).isMatch
+                )
+            }
+
+        val nmbr = rules.first { it.id == -28L }
+        listOf("nmbr.ir", "sh.nmbr.ir/FvJfqA", "https://www.nmbr.ir/x")
+            .forEach { sample ->
+                assertTrue(sample, SmsFilterEngine.testPattern(nmbr.pattern, true, sample).isMatch)
+            }
+    }
+
+    @Test
+    fun testExpandedSpamUrlRule() {
+        val rule = PredefinedRules.getDefaultRules().first { it.id == -26L }
+        listOf(
+            "danaplus.net",
+            "https://payment.samantel.ir/Services",
+            "my.irancell.ir/dlp?id=prop"
+        ).forEach { sample ->
+            assertTrue("Expected $sample to be spam", SmsFilterEngine.testPattern(rule.pattern, true, sample).isMatch)
+        }
+        listOf("my.irancell.ir/profile", "payment.samantel.ir/bill", "danaplus.com")
+            .forEach { sample ->
+                assertFalse(
+                    "Legitimate URL must not match: $sample",
+                    SmsFilterEngine.testPattern(rule.pattern, true, sample).isMatch
+                )
+            }
+    }
 }

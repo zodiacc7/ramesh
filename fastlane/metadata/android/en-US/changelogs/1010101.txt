@@ -1,0 +1,11 @@
+• Filtering finally works on international number formats: a promo from +9810001234 or +9821… was never matched before, because the sender is normalised before the rule sees it. Shortcode 3333 is covered too.
+• Banking and login codes survive the spam rules again: "رمز فعالسازی: 619283", "OTP: ۱۲۳۴۵۶" and "Code: ۵۹۲۱۰۴" are recognised as codes (they were being filtered as promo), and a blocked shortcode still delivers them.
+• "لغو" on its own is no longer enough to be spam. "بلیط شما لغو شد" and "فاکتور شما لغو گردید" arrive normally; only real opt-out instructions (لغو ۱۱, لغو ۲, ارسال عدد) are filtered.
+• A blocked sender stays blocked: service-notice allowlist words like مرسوله and مهلت استفاده no longer override a block. Login codes are the one deliberate exception.
+• New presets: Irancell marathon promo, nmbr.ir links, and DanaPlus / Samantel Services / Irancell "prop" links in the spam-URL rule.
+• Two-step deletes in Filter Studio: deleting a preset no longer erases it for good — deleted presets are listed at the bottom of the presets tab with a Restore button, plus Restore all.
+• Search and "On only" in the allowlist, blocklist and presets tabs; the pattern text is searchable too.
+• Adding a rule no longer forces regex: there is a Regex chip, an inline error for an invalid pattern, and Save stays disabled until the pattern compiles. Same for editing.
+• The tester can now run the real engine: enter a sender, and it shows which rule wins or that the message would arrive normally.
+• Changing a filter rule no longer clears the unread-spam badge or re-collapses spam you had already revealed.
+• Fixes: replies sent from a notification no longer risk being dropped while waiting for the radio acknowledgement; the action labels and dialog titles in Filter Studio are translated; sending no longer risks a crash when a message cannot be divided.

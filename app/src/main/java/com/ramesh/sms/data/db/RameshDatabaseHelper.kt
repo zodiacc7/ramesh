@@ -86,6 +86,8 @@ class RameshDatabaseHelper private constructor(context: Context) :
                 is_spam INTEGER NOT NULL DEFAULT 1,
                 action TEXT NOT NULL DEFAULT 'SPAM',
                 is_new INTEGER NOT NULL DEFAULT 0,
+                verdict_rule_name TEXT,
+                verdict_action TEXT,
                 created_at INTEGER NOT NULL
             )
             """.trimIndent()
@@ -135,6 +137,12 @@ class RameshDatabaseHelper private constructor(context: Context) :
         // On an up-to-date database the column is already there; that is expected and quiet.
         migrate("spam_message_meta.is_new") {
             db.execSQL("ALTER TABLE spam_message_meta ADD COLUMN is_new INTEGER NOT NULL DEFAULT 0")
+        }
+        migrate("spam_message_meta.verdict_rule_name") {
+            db.execSQL("ALTER TABLE spam_message_meta ADD COLUMN verdict_rule_name TEXT")
+        }
+        migrate("spam_message_meta.verdict_action") {
+            db.execSQL("ALTER TABLE spam_message_meta ADD COLUMN verdict_action TEXT")
         }
         migrate("cached_threads.normal_unread_count") {
             db.execSQL(
@@ -213,6 +221,24 @@ class RameshDatabaseHelper private constructor(context: Context) :
             }
             migrate("cached_threads.new_spam_count") {
                 db.execSQL("ALTER TABLE cached_threads ADD COLUMN new_spam_count INTEGER NOT NULL DEFAULT 0")
+            }
+        }
+        if (oldVersion < 8) {
+            // The verdict a rule produced is now stored apart from the state the user produced, so
+            // editing a rule can drop the verdict without also clearing the unread-spam badge or
+            // re-collapsing spam that was already revealed. Existing rows carry their verdict in
+            // the old columns, so seed the new ones from them.
+            migrate("spam_message_meta.verdict_rule_name") {
+                db.execSQL("ALTER TABLE spam_message_meta ADD COLUMN verdict_rule_name TEXT")
+            }
+            migrate("spam_message_meta.verdict_action") {
+                db.execSQL("ALTER TABLE spam_message_meta ADD COLUMN verdict_action TEXT")
+            }
+            migrate("spam_message_meta.verdict_backfill") {
+                db.execSQL(
+                    "UPDATE spam_message_meta SET verdict_rule_name = matched_rule_name, " +
+                        "verdict_action = action"
+                )
             }
         }
     }
@@ -364,11 +390,98 @@ class RameshDatabaseHelper private constructor(context: Context) :
      */
     private fun onRulesMutated() {
         try {
-            writableDatabase.delete("spam_message_meta", null, null)
+            // Rebuild the verdicts, keep the state that belongs to the user.
+            //
+            // Deleting the rows outright used to zero `is_new` (what the spam tab badge counts)
+            // and `is_revealed` (whether the user had opened a filtered message), so flipping one
+            // rule switch silently cleared the unread-spam badge and re-collapsed spam the user had
+            // already revealed. Invalidate only the verdict half of the row instead: the next read
+            // sees `verdict_rule_name IS NULL` and re-evaluates the message through the engine.
+            val cv = ContentValues().apply {
+                putNull("verdict_rule_name")
+                putNull("verdict_action")
+            }
+            writableDatabase.update("spam_message_meta", cv, null, null)
         } catch (e: Exception) {
             Log.w(TAG, "Could not invalidate cached filter verdicts", e)
         }
         _rulesChanged.value = System.currentTimeMillis()
+    }
+
+    /** Predefined rules the user deleted, so the UI can offer to bring them back by name. */
+    suspend fun getDeletedPredefinedRules(): List<FilterRule> = withContext(Dispatchers.IO) {
+        val deleted = mutableSetOf<Long>()
+        try {
+            readableDatabase.query(
+                "predefined_rule_settings",
+                arrayOf("rule_id", "is_deleted"),
+                "IFNULL(is_deleted, 0) = 1",
+                null, null, null, null
+            ).use { cursor ->
+                val idIdx = cursor.getColumnIndex("rule_id")
+                while (cursor.moveToNext()) {
+                    if (idIdx >= 0) deleted.add(cursor.getLong(idIdx))
+                }
+            }
+        } catch (e: Exception) {
+            Log.w(TAG, "Could not read deleted preset rules", e)
+        }
+        PredefinedRules.getDefaultRules().filter { it.id in deleted }
+    }
+
+    /**
+     * Puts one deleted preset back, or every preset when [ruleId] is null.
+     *
+     * Deleting a preset only sets `is_deleted = 1`, and until now nothing could undo that: a user
+     * who removed the banking-OTP allowlist by mistake had no way back and every login code stayed
+     * filtered. This restores the shipped definition (customisations are dropped, which is why the
+     * row says "reset" rather than "undo").
+     */
+    suspend fun restorePredefinedRules(ruleId: Long? = null) : Int = withContext(Dispatchers.IO) {
+        val defaults = PredefinedRules.getDefaultRules()
+            .filter { ruleId == null || it.id == ruleId }
+        if (defaults.isEmpty()) return@withContext 0
+        var restored = 0
+        defaults.forEach { rule ->
+            val cv = ContentValues().apply {
+                put("name", rule.name)
+                put("pattern", rule.pattern)
+                put("is_regex", if (rule.isRegex) 1 else 0)
+                put("action", rule.action.name)
+                put("list_type", rule.listType.name)
+                put("is_enabled", if (rule.isEnabled) 1 else 0)
+                put("is_deleted", 0)
+                put("description", rule.description)
+                put("is_customized", 0)
+            }
+            val updated = try {
+                writableDatabase.update(
+                    "predefined_rule_settings",
+                    cv,
+                    "rule_id = ?",
+                    arrayOf(rule.id.toString())
+                )
+            } catch (e: Exception) {
+                Log.w(TAG, "Could not restore preset rule ${rule.id}", e)
+                0
+            }
+            if (updated > 0) {
+                restored++
+            } else {
+                cv.put("rule_id", rule.id)
+                if (writableDatabase.insertWithOnConflict(
+                        "predefined_rule_settings",
+                        null,
+                        cv,
+                        SQLiteDatabase.CONFLICT_IGNORE
+                    ) != -1L
+                ) {
+                    restored++
+                }
+            }
+        }
+        onRulesMutated()
+        restored
     }
 
     suspend fun insertCustomRule(rule: FilterRule): Long = withContext(Dispatchers.IO) {
@@ -605,6 +718,8 @@ class RameshDatabaseHelper private constructor(context: Context) :
                     put("is_revealed", 0)
                     put("is_spam", if (entry.action == FilterAction.SPAM) 1 else 0)
                     put("action", entry.action.name)
+                    put("verdict_rule_name", entry.matchedRuleName)
+                    put("verdict_action", entry.action.name)
                     // Spam never reaches the notification shade, so the unread badges would stay
                     // at zero. This flag is what the tab badges count.
                     put("is_new", if (countAsNewSpam && entry.action == FilterAction.SPAM) 1 else 0)
@@ -685,6 +800,10 @@ class RameshDatabaseHelper private constructor(context: Context) :
             put("is_spam", 0)
             put("action", FilterAction.NORMAL.name)
             put("is_revealed", 1)
+            // "Not spam" is the user's decision, so it must win over the stored verdict: clear the
+            // verdict half as well, or the next read would re-apply what the engine had decided.
+            put("verdict_rule_name", null as String?)
+            put("verdict_action", FilterAction.NORMAL.name)
         }
         writableDatabase.update("spam_message_meta", cv, "message_id = ?", arrayOf(messageId.toString()))
         _spamMetaChanged.value = System.currentTimeMillis()
@@ -697,7 +816,7 @@ class RameshDatabaseHelper private constructor(context: Context) :
             val placeholders = variants.joinToString(",") { "?" }
             val cursor = readableDatabase.query(
                 "spam_message_meta",
-                arrayOf("message_id", "is_spam", "matched_rule_name", "is_revealed", "action", "is_new"),
+                arrayOf("message_id", "is_spam", "matched_rule_name", "is_revealed", "action", "is_new", "verdict_rule_name", "verdict_action"),
                 "address IN ($placeholders)",
                 variants,
                 null, null, null
@@ -714,7 +833,7 @@ class RameshDatabaseHelper private constructor(context: Context) :
         val result = mutableMapOf<Long, SpamMessageMeta>()
         val cursor = readableDatabase.query(
             "spam_message_meta",
-            arrayOf("message_id", "is_spam", "matched_rule_name", "is_revealed", "action", "is_new"),
+            arrayOf("message_id", "is_spam", "matched_rule_name", "is_revealed", "action", "is_new", "verdict_rule_name", "verdict_action"),
             null, null, null, null, null
         )
         cursor.use {
@@ -735,7 +854,7 @@ class RameshDatabaseHelper private constructor(context: Context) :
                 val args = chunk.map { it.toString() }.toTypedArray()
                 val cursor = db.query(
                     "spam_message_meta",
-                    arrayOf("message_id", "is_spam", "matched_rule_name", "is_revealed", "action", "is_new"),
+                    arrayOf("message_id", "is_spam", "matched_rule_name", "is_revealed", "action", "is_new", "verdict_rule_name", "verdict_action"),
                     "message_id IN ($placeholders)",
                     args,
                     null, null, null
@@ -1532,13 +1651,36 @@ class RameshDatabaseHelper private constructor(context: Context) :
     }
 
     private fun cursorToSpamMessageMeta(cursor: Cursor): SpamMessageMeta {
-        val isSpam = cursor.getInt(1) == 1
-        val rule = if (!cursor.isNull(2)) cursor.getString(2) else null
+        // The verdict columns hold what the engine decided; the plain ones hold what the user
+        // decided. When a rule changes, only the verdict half is cleared, so the reader falls back
+        // to the stored verdict while `is_new` and `is_revealed` survive untouched.
+        // `verdict_action` is the presence flag: it is always written when a verdict exists, while
+        // `verdict_rule_name` is legitimately null for verdicts that no rule produced (a blocked
+        // sender, a per-sender default action).
+        val verdictKnown = !cursor.isNull(7)
+        val isSpam = if (verdictKnown) {
+            cursor.getString(7) == FilterAction.SPAM.name
+        } else {
+            cursor.getInt(1) == 1
+        }
+        val rule = if (verdictKnown) {
+            if (!cursor.isNull(6)) cursor.getString(6) else null
+        } else {
+            if (!cursor.isNull(2)) cursor.getString(2) else null
+        }
         val isRevealed = cursor.getInt(3) == 1
-        val action = try {
-            FilterAction.valueOf(cursor.getString(4))
-        } catch (e: Exception) {
-            if (isSpam) FilterAction.SPAM else FilterAction.NORMAL
+        val action = if (verdictKnown) {
+            try {
+                FilterAction.valueOf(cursor.getString(7))
+            } catch (e: Exception) {
+                if (isSpam) FilterAction.SPAM else FilterAction.NORMAL
+            }
+        } else {
+            try {
+                FilterAction.valueOf(cursor.getString(4))
+            } catch (e: Exception) {
+                if (isSpam) FilterAction.SPAM else FilterAction.NORMAL
+            }
         }
         // `is_new` is what the tab badge counts for silent spam; the same flag has to reach the
         // message so a row and a bubble can say *which* arrival that number is about.
@@ -1555,7 +1697,7 @@ class RameshDatabaseHelper private constructor(context: Context) :
     companion object {
         private const val TAG = "RameshDatabaseHelper"
         private const val DATABASE_NAME = "ramesh_filters.db"
-        private const val DATABASE_VERSION = 7
+        private const val DATABASE_VERSION = 8
         private const val SQLITE_IN_CHUNK_SIZE = 500
 
         @Volatile

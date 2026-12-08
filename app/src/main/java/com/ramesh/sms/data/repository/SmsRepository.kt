@@ -690,10 +690,20 @@ class SmsRepository(
         return null
     }
 
+    /**
+     * Sends [body] to [address].
+     *
+     * @param waitForAck whether to block until the radio reports SMS_SENT. The compose screen and the
+     *   chat want that: the bubble shows "pending" until it arrives. Broadcast receivers do not —
+     *   a direct reply from the notification runs inside `goAsync()` with a short budget, and waiting
+     *   up to [SEND_ACK_TIMEOUT_MS] there gets the reply discarded by the system. Those callers pass
+     *   `false` and let [com.ramesh.sms.receiver.SmsSentReceiver] update the message afterwards.
+     */
     suspend fun sendSms(
         address: String,
         body: String,
-        subscriptionId: Int? = null
+        subscriptionId: Int? = null,
+        waitForAck: Boolean = true
     ): SendSmsResult = withContext(Dispatchers.IO) {
         if (address.isBlank() || body.isBlank()) {
             return@withContext SendSmsResult(sent = false, storedInProvider = false)
@@ -713,6 +723,12 @@ class SmsRepository(
             smsManager.divideMessage(body)
         } catch (e: Exception) {
             Log.e(TAG, "Could not divide message for ${PhoneNumberKeys.redact(address)}", e)
+            return@withContext SendSmsResult(sent = false, storedInProvider = false)
+        }
+        if (parts.isNullOrEmpty()) {
+            // divideMessage can return nothing for a body it considers unsendable; the code below
+            // indexes parts[0] for the single-part case, so refuse here instead of crashing.
+            Log.e(TAG, "Message divided into zero parts for ${PhoneNumberKeys.redact(address)}")
             return@withContext SendSmsResult(sent = false, storedInProvider = false)
         }
 
@@ -736,9 +752,9 @@ class SmsRepository(
             false
         }
 
-        val token = sendTokenCounter.incrementAndGet()
-        val sentAck = SmsSendTracker.register(token, parts.size)
         val partCount = parts.size
+        val token = if (waitForAck) sendTokenCounter.incrementAndGet() else -1L
+        val sentAck = if (waitForAck) SmsSendTracker.register(token, partCount) else null
 
         fun newIntent(action: String): Intent =
             Intent(context, com.ramesh.sms.receiver.SmsSentReceiver::class.java).apply {
@@ -783,9 +799,14 @@ class SmsRepository(
                 smsManager.sendTextMessage(address, null, body, sentIntents[0], deliveryIntents?.get(0))
             }
         } catch (e: Exception) {
-            SmsSendTracker.cancel(token)
+            if (token != -1L) SmsSendTracker.cancel(token)
             Log.e(TAG, "Failed to dispatch SMS to ${PhoneNumberKeys.redact(address)}", e)
             return@withContext SendSmsResult(sent = false, storedInProvider = storedInProvider)
+        }
+
+        if (sentAck == null) {
+            // The caller explicitly asked not to wait; the dispatch itself already succeeded.
+            return@withContext SendSmsResult(sent = true, storedInProvider = storedInProvider)
         }
 
         // Wait for radio-level acknowledgement; carriers normally ack within seconds.

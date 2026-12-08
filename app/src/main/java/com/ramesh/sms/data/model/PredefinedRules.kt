@@ -21,7 +21,7 @@ object PredefinedRules {
             FilterRule(
                 id = -102,
                 name = "Banking Dynamic Passwords (رمز پویا / رمز دوم / رمز یکبار مصرف)",
-                pattern = "(?i)(رمز\\s*(پویا|دوم|یکبار\\s*مصرف|یک\\s*بار\\s*مصرف|۱بار\\s*مصرف|موقت|ورود|عبور)|(one[ -]?time\\s*password|otp\\s*code|dynamic\\s*password))",
+                pattern = "(?i)(رمز\\s*(پویا|دوم|یکبار\\s*مصرف|یک\\s*بار\\s*مصرف|۱بار\\s*مصرف|موقت|ورود|عبور|فعالسازی|فعال\\s*سازی)|(one[ -]?time\\s*password|otp\\s*code|dynamic\\s*password))",
                 isRegex = true,
                 action = FilterAction.NORMAL,
                 listType = RuleListType.ALLOWLIST,
@@ -32,15 +32,15 @@ object PredefinedRules {
             ),
             FilterRule(
                 id = -103,
-                name = "Direct OTP Key-Value Syntax (کد: / رمز: / OTP: / Code:)",
-                pattern = "(?i)(کد\\s*[:=]\\s*[0-9۰-۹]{4,8}|رمز\\s*[:=]\\s*[0-9۰-۹]{4,8}|otp\\s*[:=]?\\s*[0-9]{4,8}|code\\s*[:=]\\s*[0-9]{4,8})",
+                name = "Direct OTP Key-Value Syntax (کد: / رمز: / رمز فعالسازی: / OTP: / Code:)",
+                pattern = "(?i)(کد\\s*[:=]\\s*[0-9۰-۹]{4,8}|رمز(\\s*(فعالسازی|فعال\\s*سازی))?\\s*[:=]\\s*[0-9۰-۹]{4,8}|otp\\s*[:=]?\\s*[0-9۰-۹]{4,8}|code\\s*[:=]?\\s*[0-9۰-۹]{4,8})",
                 isRegex = true,
                 action = FilterAction.NORMAL,
                 listType = RuleListType.ALLOWLIST,
                 isEnabled = true,
                 isPredefined = true,
                 category = RuleCategory.OTP_ALLOWLIST,
-                description = "Structured authentication codes formatted like 'کد: 123456' or 'OTP: 890123'"
+                description = "Structured authentication codes formatted like 'کد: 123456', 'رمز فعالسازی: 123456' or 'OTP: ۸۹۰۱۲۳'"
             ),
 
             // ==========================================
@@ -48,8 +48,8 @@ object PredefinedRules {
             // ==========================================
             FilterRule(
                 id = -1,
-                name = "Commercial Shortcodes (1000/2000/3000/5000/9000)",
-                pattern = "^(\\+98|0)?(1000|2000|3000|5000|9000)\\d+$",
+                name = "Commercial Shortcodes (1000/2000/3000/3333/5000/9000)",
+                pattern = "^(\\+?98|0)?(1000|2000|3000|3333|5000|9000)\\d*$",
                 isRegex = true,
                 action = FilterAction.SPAM,
                 listType = RuleListType.BLOCKLIST,
@@ -61,7 +61,7 @@ object PredefinedRules {
             FilterRule(
                 id = -2,
                 name = "Tehran Landline Commercial SMS (021)",
-                pattern = "^(\\+98|0)?21\\d{8}$",
+                pattern = "^(\\+?98|0)?21\\d{8}$",
                 isRegex = true,
                 action = FilterAction.SPAM,
                 listType = RuleListType.BLOCKLIST,
@@ -72,15 +72,15 @@ object PredefinedRules {
             ),
             FilterRule(
                 id = -3,
-                name = "Opt-Out Keywords (لغو / ارسال عدد)",
-                pattern = "(لغو\\s*(11|۱۱|1|۱|عدد)?|خروج\\s*از\\s*سامانه|ارسال\\s*عدد\\s*[0-9۰-۹]+|عدد\\s*[0-9۰-۹]+\\s*را\\s*ارسال)",
+                name = "Opt-Out Keywords (لغو ۱۱ / ارسال عدد)",
+                pattern = "(لغو\\s*(11|۱۱|1|۱|عدد|\\d)|خروج\\s*از\\s*سامانه|ارسال\\s*عدد\\s*[0-9۰-۹]+|عدد\\s*[0-9۰-۹]+\\s*را\\s*ارسال)",
                 isRegex = true,
                 action = FilterAction.SPAM,
                 listType = RuleListType.BLOCKLIST,
                 isEnabled = true,
                 isPredefined = true,
                 category = RuleCategory.SPAM_KEYWORD,
-                description = "Messages containing promotional subscription and opt-out text"
+                description = "Promotional opt-out instructions: لغو ۱۱, لغو ۱, لغو ۲, ارسال عدد ۱. A bare لغو (بلیط شما لغو شد) is deliberately not enough on its own."
             ),
             FilterRule(
                 id = -4,
@@ -349,7 +349,7 @@ object PredefinedRules {
             FilterRule(
                 id = -26,
                 name = "Spam URL Links",
-                pattern = "(?i)(https?://)?([a-z0-9-]+\\.)*(?:(l\\.snpy\\.ir|i\\.jabama\\.me|i\\.weurl\\.co|zbl\\.io|payment\\.samantel\\.ir/package)(?:[/?#]\\S*)?|my\\.irancell\\.ir/dlp\\S*[?&]id=gift\\S*)",
+                pattern = "(?i)(https?://)?([a-z0-9-]+\\.)*(?:(l\\.snpy\\.ir|i\\.jabama\\.me|i\\.weurl\\.co|zbl\\.io|danaplus\\.net|payment\\.samantel\\.ir/(package|Services))(?:[/?#]\\S*)?|my\\.irancell\\.ir/dlp\\S*[?&]id=(gift|prop)\\S*)",
                 isRegex = true,
                 action = FilterAction.SPAM,
                 listType = RuleListType.BLOCKLIST,
@@ -357,6 +357,30 @@ object PredefinedRules {
                 isPredefined = true,
                 category = RuleCategory.SPAM_KEYWORD,
                 description = "Blocks spam and promotional URLs with optional https, subdomains, paths, and queries: l.snpy.ir, i.jabama.me, i.weurl.co, zbl.io, my.irancell.ir/dlp?id=gift, payment.samantel.ir/package"
+            ),
+            FilterRule(
+                id = -27,
+                name = "Irancell Marathon Promo (ماراتن / irancell)",
+                pattern = "(?is)(ماراتن.*(irancell|ایرانسل)|(irancell|ایرانسل).*ماراتن)",
+                isRegex = true,
+                action = FilterAction.SPAM,
+                listType = RuleListType.BLOCKLIST,
+                isEnabled = true,
+                isPredefined = true,
+                category = RuleCategory.SPAM_KEYWORD,
+                description = "Irancell marathon campaigns, where ماراتن and irancell / ایرانسل appear in the same message in either order. A plain ماراتن (a city marathon, a sports notice) does not match."
+            ),
+            FilterRule(
+                id = -28,
+                name = "Numberland Spam Links (nmbr.ir)",
+                pattern = "(?i)(https?://)?([a-z0-9-]+\\.)*nmbr\\.ir",
+                isRegex = true,
+                action = FilterAction.SPAM,
+                listType = RuleListType.BLOCKLIST,
+                isEnabled = true,
+                isPredefined = true,
+                category = RuleCategory.SPAM_KEYWORD,
+                description = "Blocks nmbr.ir links in any casing, with or without https and any subdomain: nmbr.ir, sh.nmbr.ir/FvJfqA, www.nmbr.ir/..."
             ),
 
             // ==========================================
