@@ -4,9 +4,8 @@ on:
   workflow_dispatch:
   push:
     tags:
-      # Stable tags (1.0.0) and beta tags (1.1.0-beta.1) both build a signed APK.
+      # A bare version tag (1.0.0, 1.1.1) is a real release: signed APK, published as latest.
       - "[0-9]+.[0-9]+.[0-9]+"
-      - "[0-9]+.[0-9]+.[0-9]+-*"
 
 permissions:
   contents: write
@@ -17,10 +16,6 @@ concurrency:
 
 jobs:
   release:
-    # A "-pre" tag also matches the patterns above, but it belongs to the Pre-release workflow
-    # (which publishes with --prerelease --latest=false). GitHub cannot combine "tags" with a
-    # "tags-ignore" filter, so the job steps aside here instead of failing the tag/version guard.
-    if: ${{ github.ref_type != 'tag' || !endsWith(github.ref_name, '-pre') }}
     runs-on: ubuntu-latest
     steps:
       - name: Checkout

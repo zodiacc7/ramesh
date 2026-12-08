@@ -1,12 +1,18 @@
-name: Pre-release
+name: Tagged build
 
+# Manual escape hatch for a tag that is not a release (for example the 1.1.1.02-pre per-fix
+# previews used before 1.1.1). It signs the same APK and publishes it with --prerelease and
+# --latest=false, so it can never take the "latest release" link.
+#
+# This no longer triggers on push: versions are shipped as real releases. A bare version tag
+# (1.1.1) runs .github/workflows/release.yml and becomes the latest release. The rolling debug
+# build is published by ci.yml as `debug-latest`.
 on:
   workflow_dispatch:
-  push:
-    tags:
-      # Three-part (1.1.0-pre) and four-part (1.1.0.04-pre) pre-release tags.
-      - "[0-9]+.[0-9]+.[0-9]+-pre"
-      - "[0-9]+.[0-9]+.[0-9]+.[0-9]+-pre"
+    inputs:
+      tag:
+        description: "Tag to publish, e.g. 1.1.1.02-pre (must be versionName-pre)"
+        required: true
 
 permissions:
   contents: write
@@ -41,11 +47,12 @@ jobs:
           echo "tag=$TAG" >> "$GITHUB_OUTPUT"
           echo "App version is $VERSION (pre-release tag $TAG)"
 
-      - name: Ensure git tag matches versionName-pre
-        if: github.ref_type == 'tag'
+      # Manual-only workflow: the tag comes from the dispatch input and must still match the
+      # version the app declares, so a preview cannot claim a version the code does not have.
+      - name: Ensure input tag matches versionName
         run: |
-          if [[ "${{ github.ref_name }}" != "${{ steps.version.outputs.tag }}" ]]; then
-            echo "::error::Git tag ${{ github.ref_name }} must equal ${{ steps.version.outputs.tag }}"
+          if [[ "${{ inputs.tag }}" != "${{ steps.version.outputs.tag }}" ]]; then
+            echo "::error::Tag ${{ inputs.tag }} must equal versionName-pre ${{ steps.version.outputs.tag }}"
             exit 1
           fi
 
