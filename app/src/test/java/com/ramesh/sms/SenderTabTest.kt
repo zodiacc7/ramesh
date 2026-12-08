@@ -204,13 +204,13 @@ class SenderTabTest {
     }
 
     @Test
-    fun `one spam arrival does not raise the not-spam badge`() {
-        // A conversation that holds both a normal message and a spam one. The spam message arrived
-        // unread, so the provider counts it: the row says 1 unread, none of them normal. The old
-        // badge added unreadCount and newSpamCount, so this single arrival raised both badges.
-        val mixed = unreadThread(1L, "09120000000", unreadCount = 1).copy(
-            normalUnreadCount = 0,
-            hasSpam = true
+    fun `one spam arrival counts once, not once per badge`() {
+        // The reported bug: a conversation holding normal messages plus one new spam message.
+        // The provider stored that spam message unread and the database also flagged it on arrival,
+        // so the old badge - `unreadCount + newSpamCount` - said 2 for a single message, and the
+        // extra one landed on tabs that never show it.
+        val mixed = unreadThread(1L, "09120000000", unreadCount = 1, newSpamCount = 1).copy(
+            normalUnreadCount = 0
         )
         val notSpamTab = SenderTab(
             id = 1L,
@@ -219,9 +219,10 @@ class SenderTabTest {
         )
 
         assertEquals(1, badgeCountForTab(listOf(mixed), null))
-        assertEquals(0, badgeCountForTab(listOf(mixed), notSpamTab))
-        // The row itself shows the spam marker, so the arrival is not invisible either.
+        assertEquals(1, badgeCountForTab(listOf(mixed), notSpamTab))
+        // The row keeps the arrival visible: the chip shows it, the normal badge does not.
         assertEquals(1, mixed.unseenSpamCount)
+        assertEquals(0, mixed.normalUnreadCount)
     }
 
     @Test
