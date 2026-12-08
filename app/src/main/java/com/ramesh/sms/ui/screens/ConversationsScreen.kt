@@ -1381,6 +1381,11 @@ private fun ConversationItem(
     // row look broken, and the chip appeared only while the spam was still unread - so the moment
     // you opened the spam tab, nothing told you which conversations those were.
     val showsSpam = thread.hasSpam || thread.isLastReceivedSpam || thread.spamOnly
+    // The spam chip counts every filtered message nobody has opened yet, not only the ones the
+    // database flagged on arrival: a spam message the provider stored unread has no `is_new` mark,
+    // and it is exactly what used to leave the chip empty while the "not spam" badge grew.
+    val unseenSpamCount = if (showNewSpam) thread.unseenSpamCount else 0
+    val showsUnreadBadge = thread.normalUnreadCount > 0 && !isSelectionMode
     val isDark = isSystemInDarkTheme()
     val spamRowTint = if (isDark) {
         SpamWarningDark.copy(alpha = 0.55f)
@@ -1500,7 +1505,7 @@ private fun ConversationItem(
                     text = displayName,
                     style = MaterialTheme.typography.titleMedium.contentAware(),
                     fontWeight = if (
-                        (thread.unreadCount > 0 && !thread.isUnreadSpam) || thread.newSpamCount > 0
+                        (thread.unreadCount > 0 && !thread.isUnreadSpam) || unseenSpamCount > 0
                     ) {
                         FontWeight.ExtraBold
                     } else {
@@ -1523,8 +1528,8 @@ private fun ConversationItem(
                     Text(
                         text = dateText,
                         style = MaterialTheme.typography.labelSmall,
-                        fontWeight = if (thread.unreadCount > 0 && !thread.isUnreadSpam) FontWeight.Bold else FontWeight.Normal,
-                        color = if (thread.unreadCount > 0 && !thread.isUnreadSpam) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline
+                        fontWeight = if (showsUnreadBadge) FontWeight.Bold else FontWeight.Normal,
+                        color = if (showsUnreadBadge) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline
                     )
                 }
             }
@@ -1538,8 +1543,8 @@ private fun ConversationItem(
                 Text(
                     text = thread.snippet,
                     style = MaterialTheme.typography.bodyMedium.contentAware(),
-                    color = if (thread.unreadCount > 0 && !thread.isUnreadSpam) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
-                    fontWeight = if (thread.unreadCount > 0 && !thread.isUnreadSpam) FontWeight.SemiBold else FontWeight.Normal,
+                    color = if (showsUnreadBadge) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
+                    fontWeight = if (showsUnreadBadge) FontWeight.SemiBold else FontWeight.Normal,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f)
@@ -1550,17 +1555,17 @@ private fun ConversationItem(
                 // unread, so the number in the badge can be traced to rows here.
                 if (showsSpam && !isSelectionMode) {
                     Spacer(modifier = Modifier.width(8.dp))
-                    SpamChip(newCount = if (showNewSpam) thread.newSpamCount else 0)
+                    SpamChip(newCount = unseenSpamCount)
                 }
 
-                if (thread.unreadCount > 0 && !isSelectionMode && !thread.isUnreadSpam) {
+                if (showsUnreadBadge) {
                     Spacer(modifier = Modifier.width(8.dp))
                     Badge(
                         containerColor = MaterialTheme.colorScheme.primary,
                         contentColor = MaterialTheme.colorScheme.onPrimary
                     ) {
                         Text(
-                            text = thread.unreadCount.toString(),
+                            text = thread.normalUnreadCount.toString(),
                             style = MaterialTheme.typography.labelSmall,
                             fontWeight = FontWeight.ExtraBold,
                             modifier = Modifier.padding(horizontal = 2.dp)

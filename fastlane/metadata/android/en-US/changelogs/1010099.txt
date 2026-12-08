@@ -1,0 +1,11 @@
+Ramesh 1.1.0 (build 1010099).
+
+This is the first stable build of the 1.1 line; every pre-release in between has been removed from the releases page, so there is one file to install instead of a dozen.
+
+Fixes:
+- A new spam message in a conversation that also holds normal messages no longer raises two badges. It used to count as an unread spam message and, at the same time, as an unread normal message, so the "spam" chip and the normal tab both went up while nothing ordinary had arrived. Each conversation now keeps the two counts apart: the spam chip owns everything the filter took, and the normal badge and tab counters only count what survived the filter.
+- The spam chip also shows arrivals that the phone stored unread, not only the ones the app flagged on arrival, so a filtered message is never invisible on the row.
+
+Everything from the pre-releases is in this build: the arrow/bracket/share icons traced from the reference images, Copy that opens Android's own Copy / Select all menu instead of copying by itself, the on/off switch in front of both auto-delete sliders, the spam auto-delete slider that steps 1..10 then 20..90, the pending-send bubble that the conversation scrolls to, selection colours that stay visible on every surface, and the fix for the crash when Back was pressed on the inbox.
+
+Dates are untouched in this build.

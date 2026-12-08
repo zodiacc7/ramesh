@@ -136,6 +136,11 @@ class RameshDatabaseHelper private constructor(context: Context) :
         migrate("spam_message_meta.is_new") {
             db.execSQL("ALTER TABLE spam_message_meta ADD COLUMN is_new INTEGER NOT NULL DEFAULT 0")
         }
+        migrate("cached_threads.normal_unread_count") {
+            db.execSQL(
+                "ALTER TABLE cached_threads ADD COLUMN normal_unread_count INTEGER NOT NULL DEFAULT -1"
+            )
+        }
         migrate("cached_threads.new_spam_count") {
             db.execSQL("ALTER TABLE cached_threads ADD COLUMN new_spam_count INTEGER NOT NULL DEFAULT 0")
         }
@@ -891,6 +896,7 @@ class RameshDatabaseHelper private constructor(context: Context) :
             val actionIdx = it.getColumnIndex("last_message_action")
             val subIdIdx = it.getColumnIndex("sub_id")
             val newSpamIdx = it.getColumnIndex("new_spam_count")
+            val normalUnreadIdx = it.getColumnIndex("normal_unread_count")
             while (it.moveToNext()) {
                 val contactName = if (it.isNull(nameIdx)) null else it.getString(nameIdx)
                 val lastMessageAction = if (actionIdx >= 0 && !it.isNull(actionIdx)) {
@@ -916,6 +922,13 @@ class RameshDatabaseHelper private constructor(context: Context) :
                         date = it.getLong(dateIdx),
                         messageCount = it.getInt(countIdx),
                         unreadCount = it.getInt(unreadIdx),
+                        // -1 means the row predates the column: fall back to the whole count.
+                        normalUnreadCount = if (normalUnreadIdx >= 0) {
+                            it.getInt(normalUnreadIdx).takeIf { value -> value >= 0 }
+                                ?: it.getInt(unreadIdx)
+                        } else {
+                            it.getInt(unreadIdx)
+                        },
                         hasSpam = it.getInt(hasSpamIdx) == 1,
                         isUnreadSpam = it.getInt(spamIdx) == 1,
                         lastMessageAction = lastMessageAction,
@@ -1352,7 +1365,8 @@ class RameshDatabaseHelper private constructor(context: Context) :
                 has_spam INTEGER NOT NULL DEFAULT 0,
                 last_message_action TEXT NOT NULL DEFAULT 'NORMAL',
                 sub_id INTEGER NOT NULL DEFAULT -1,
-                new_spam_count INTEGER NOT NULL DEFAULT 0
+                new_spam_count INTEGER NOT NULL DEFAULT 0,
+                normal_unread_count INTEGER NOT NULL DEFAULT -1
             )
             """.trimIndent()
         )
@@ -1568,7 +1582,8 @@ private val CACHED_THREAD_COLUMNS = arrayOf(
     "has_spam",
     "last_message_action",
     "sub_id",
-    "new_spam_count"
+    "new_spam_count",
+    "normal_unread_count"
 )
 
 /**
@@ -1590,6 +1605,7 @@ fun cachedThreadValues(thread: ConversationThread): ContentValues = ContentValue
     put("last_message_action", thread.lastMessageAction.name)
     put("sub_id", thread.subId)
     put("new_spam_count", thread.newSpamCount)
+    put("normal_unread_count", thread.normalUnreadCount)
 }
 
 data class SpamMetaWrite(

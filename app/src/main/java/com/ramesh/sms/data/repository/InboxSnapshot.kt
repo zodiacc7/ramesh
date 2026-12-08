@@ -19,36 +19,30 @@ data class InboxRow(
 /** Unread counters for the whole inbox, built from a single provider query. */
 data class UnreadSnapshot(
     val countByThread: Map<Long, Int>,
-    val latestUnreadByThread: Map<Long, InboxRow>
+    val latestUnreadByThread: Map<Long, InboxRow>,
+    /** Every unread row of a thread, newest first, so each one's filter verdict can be resolved. */
+    val rowsByThread: Map<Long, List<InboxRow>> = emptyMap()
 ) {
     fun countFor(threadId: Long): Int = countByThread[threadId] ?: 0
     fun latestFor(threadId: Long): InboxRow? = latestUnreadByThread[threadId]
+    fun rowsFor(threadId: Long): List<InboxRow> = rowsByThread[threadId] ?: emptyList()
 }
 
 /**
- * Counts unread messages per thread.
+ * How many of a thread's unread messages belong in a "not spam" tab.
  *
- * [rows] must be ordered newest first, because the first row seen for a thread is its newest unread
- * message. A reaction SMS is *not* counted: it is folded onto the message it quotes and produces no
- * bubble of its own, so counting it would leave the badge pointing at a message the user cannot see.
+ * The provider's `read` flag is not the spam verdict. A message the filter marks spam is usually
+ * stored already read, so it only shows up here when the provider left it unread (a message filtered
+ * on a later pass, a restored backup). Counting those as normal unread messages is what made a
+ * conversation with one new spam message raise both the spam badge and the "not spam" tab badge,
+ * while no ordinary message had arrived at all.
+ *
+ * [rows] are the thread's unread messages, newest first; the verdict is resolved per message here
+ * rather than guessed from the newest one, because a thread can hold spam and normal messages at the
+ * same time.
  */
-fun buildUnreadSnapshot(
-    rows: List<InboxRow>,
-    isReaction: (String) -> Boolean = { SmsReactionParser.parse(it) != null }
-): UnreadSnapshot {
-    if (rows.isEmpty()) return UnreadSnapshot(emptyMap(), emptyMap())
-    val counts = HashMap<Long, Int>()
-    val latest = HashMap<Long, InboxRow>()
-    for (row in rows) {
-        if (!isReaction(row.body)) {
-            counts[row.threadId] = (counts[row.threadId] ?: 0) + 1
-        }
-        if (!latest.containsKey(row.threadId)) {
-            latest[row.threadId] = row
-        }
-    }
-    return UnreadSnapshot(counts, latest)
-}
+fun countNonSpamUnread(rows: List<InboxRow>, isSpam: (InboxRow) -> Boolean): Int =
+    rows.count { !isSpam(it) }
 
 /**
  * Newest inbox row per thread. [rows] must be ordered newest first.

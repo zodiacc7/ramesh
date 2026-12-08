@@ -284,7 +284,12 @@ class ConversationsViewModel(
         val current = _uiState.value
         val updatedThreads = current.threads.map { thread ->
             if (thread.threadId == threadId && (thread.unreadCount > 0 || thread.isUnreadSpam || thread.newSpamCount > 0)) {
-                thread.copy(unreadCount = 0, isUnreadSpam = false, newSpamCount = 0)
+                thread.copy(
+                    unreadCount = 0,
+                    normalUnreadCount = 0,
+                    isUnreadSpam = false,
+                    newSpamCount = 0
+                )
             } else {
                 thread
             }
@@ -294,7 +299,12 @@ class ConversationsViewModel(
                 threads = updatedThreads,
                 filteredThreads = current.filteredThreads.map { thread ->
                     if (thread.threadId == threadId && (thread.unreadCount > 0 || thread.isUnreadSpam || thread.newSpamCount > 0)) {
-                        thread.copy(unreadCount = 0, isUnreadSpam = false, newSpamCount = 0)
+                        thread.copy(
+                    unreadCount = 0,
+                    normalUnreadCount = 0,
+                    isUnreadSpam = false,
+                    newSpamCount = 0
+                )
                     } else {
                         thread
                     }

@@ -53,9 +53,24 @@ fun countableThreadsForTab(
     }
 }
 
-/** Unread messages plus spam arrivals nobody has looked at yet, for a tab badge. */
+/**
+ * The badge number for a tab: unread messages plus spam arrivals nobody has looked at yet.
+ *
+ * The two are split, not added twice. A spam message the provider left unread is part of
+ * [ConversationThread.unreadCount], and adding `newSpamCount` on top of a whole unread count is what
+ * made one arrival show up on the "not spam" tab as well as on the spam one: the tab counted a
+ * message it does not even list. [ConversationThread.normalUnreadCount] is the part of the unread
+ * count the filter kept, so only that part reaches a badge that is not the spam one.
+ */
 fun badgeCountForTab(threads: List<ConversationThread>, tab: SenderTab?): Int =
-    countableThreadsForTab(threads, tab).sumOf { it.unreadCount + it.newSpamCount }
+    countableThreadsForTab(threads, tab).sumOf { thread ->
+        if (tab?.spamOnly == true) {
+            // A spam tab shows the filtered messages themselves, so nothing is stripped here.
+            thread.unreadCount + thread.unseenSpamCount
+        } else {
+            thread.normalUnreadCount + thread.unseenSpamCount
+        }
+    }
 
 /**
  * Threads the inbox would actually show for [tab]; a null tab means the "All" pseudo tab.
