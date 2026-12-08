@@ -25,9 +25,8 @@ get through.
 > Ramesh is an independent app published under the `com.ramesh.sms` package id as a free
 > (GPL-3.0) open-source project.
 
-**Current release: 1.1.1 (build 1010199), published as a pre-release.** It supersedes 1.1.0
-(build 1010099); the preview builds that led up to them have been removed, so there is one file to
-install instead of a dozen. Release notes live on the
+**Current release: 1.1.1 (build 1010199).** It supersedes 1.1.0 (build 1010099); the preview
+builds that led up to them have been removed, so there is one file to install instead of a dozen. Release notes live on the
 [releases page](https://github.com/zodiacc7/ramesh/releases) and in
 [`fastlane/metadata/android/en-US/changelogs/`](fastlane/metadata/android/en-US/changelogs);
 design notes are in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md), the open audit in
@@ -132,8 +131,8 @@ Then add the pattern in Filter Studio as a blocklist rule.
 
 1. Download the signed `ramesh-<version>-universal.apk` from
    [GitHub Releases](https://github.com/zodiacc7/ramesh/releases) — **1.1.1** (build 1010199) is the
-   newest and is published as a pre-release. **1.1.0** (build 1010099) is the latest stable, and
-   **1.0.0** (build 1000) is still there for anyone upgrading from it.
+   newest release. **1.1.0** (build 1010099) is the previous one, and **1.0.0** (build 1000) is
+   still there for anyone upgrading from it.
 2. Install it and open Ramesh.
 3. Grant SMS, contacts and notification permissions.
 4. Accept the prompt to become the default SMS app.
@@ -168,15 +167,17 @@ blocked"*. These are reputation verdicts, not a statement about the code. What t
 **Development builds.** Every push to `main` refreshes the rolling
 [`debug-latest`](https://github.com/zodiacc7/ramesh/releases/tag/debug-latest) pre-release with an
 unsigned debug APK (the same binary is attached to the CI run under *Artifacts*). It uses the package
-id `com.ramesh.sms.dev`, so it installs next to the regular app.
+id `com.ramesh.sms.dev`, so it installs next to the regular app. It is the only pre-release.
 
 **Signed releases.** Pushing a tag that matches `versionName` (for example `1.0.0`) runs the
 release workflow, which builds, signs and publishes `ramesh-<version>-universal.apk` together with
 its SHA-256 checksum and the bilingual release notes from `fastlane/metadata`.
 
-**Pre-releases.** A `-pre` tag (for example `1.0.1-pre`, with `versionName = "1.0.1"`) runs the
-pre-release workflow instead. It signs the same APK but publishes it with `--prerelease` and
-`--latest=false`, so a pre-release never replaces the latest stable release.
+**No preview releases.** Every version is a real release: the tag is a bare version (`1.1.1`) and
+the workflow publishes it as the latest release. Per-fix previews are not published any more — the
+`1.1.1.01-pre` / `1.1.1.02-pre` builds used during development were removed. If a non-release tag is
+ever needed, the *Tagged build* workflow can still be dispatched by hand; it publishes with
+`--prerelease --latest=false`.
 
 > Ramesh is distributed through GitHub Releases; there is no F-Droid listing for
 > `com.ramesh.sms` yet.
@@ -276,8 +277,7 @@ Licensed under the **GNU GPL v3** — see [LICENSE](LICENSE).
 
 > رامش برنامه‌ای مستقل با شناسهٔ بستهٔ `com.ramesh.sms` و پروانهٔ آزاد GPL-3.0 است.
 
-**نسخهٔ فعلی: ۱.۱.۱ (بیلد ۱۰۱۰۱۹۹) و به‌صورت پیش‌انتشار منتشر می‌شود.** جای ۱.۱.۰ (بیلد ۱۰۱۰۰۹۹) را
-می‌گیرد؛ پیش‌انتشارهایی که به این دو رسیدند از صفحهٔ ریلیزها حذف شده‌اند تا یک فایل برای نصب باشد. یادداشت نسخه‌ها در
+**نسخهٔ فعلی: ۱.۱.۱ (بیلد ۱۰۱۰۱۹۹) است.** جای ۱.۱.۰ (بیلد ۱۰۱۰۰۹۹) را می‌گیرد؛ پیش‌انتشارهایی که به این دو رسیدند از صفحهٔ ریلیزها حذف شده‌اند تا یک فایل برای نصب باشد. یادداشت نسخه‌ها در
 [صفحهٔ ریلیزها](https://github.com/zodiacc7/ramesh/releases) و پوشهٔ
 [`fastlane/metadata/android/fa-IR/changelogs/`](fastlane/metadata/android/fa-IR/changelogs) است؛
 مستندهای طراحی در [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)، بازبینی در
@@ -380,7 +380,7 @@ Licensed under the **GNU GPL v3** — see [LICENSE](LICENSE).
 
 ۱. فایل امضاشدهٔ `ramesh-<version>-universal.apk` را از
    [GitHub Releases](https://github.com/zodiacc7/ramesh/releases) دانلود کنید — تازه‌ترین نسخه **۱.۱.۱**
-   (بیلد ۱۰۱۰۱۹۹) است و به‌صورت پیش‌انتشار منتشر می‌شود. **۱.۱.۰** (بیلد ۱۰۱۰۰۹۹) آخرین نسخهٔ پایدار است و
+   (بیلد ۱۰۱۰۱۹۹) است. **۱.۱.۰** (بیلد ۱۰۱۰۰۹۹) نسخهٔ پیش از آن است و
    **۱.۰.۰** (بیلد ۱۰۰۰) هم برای کسانی که از آن ارتقا می‌دهند موجود است.
 ۲. نصب کنید و رامش را باز کنید.
 ۳. دسترسی پیامک، مخاطبین و اعلان را بدهید.
@@ -416,15 +416,17 @@ Licensed under the **GNU GPL v3** — see [LICENSE](LICENSE).
 **نسخه‌های آزمایشی.** با هر push روی `main`، پیش‌انتشار غلتان
 [`debug-latest`](https://github.com/zodiacc7/ramesh/releases/tag/debug-latest) با یک APK دیباگِ
 امضانشده به‌روز می‌شود (همان فایل در بخش Artifacts اجرای CI هم هست). شناسهٔ بستهٔ آن
-`com.ramesh.sms.dev` است، پس کنار نسخهٔ معمولی نصب می‌شود.
+`com.ramesh.sms.dev` است، پس کنار نسخهٔ معمولی نصب می‌شود. تنها پیش‌انتشار موجود همین است.
 
 **نسخه‌های امضاشده.** با زدن تگی هم‌نام با `versionName` (مثلاً `1.0.0`) گردش‌کار انتشار اجرا
 می‌شود: فایل `ramesh-<version>-universal.apk` ساخته، امضا و همراه با چکیدهٔ SHA-256 و یادداشت‌های
 دوزبانهٔ نسخه (از `fastlane/metadata`) منتشر می‌شود.
 
-**پیش‌انتشارها.** تگ‌های `-pre` (مثلاً `1.0.1-pre` با `versionName = "1.0.1"`) گردش‌کار پیش‌انتشار را
-اجرا می‌کنند: همان فایل امضاشده با پرچم‌های `--prerelease` و `--latest=false` منتشر می‌شود، پس هیچ
-پیش‌انتشاری جای «آخرین نسخهٔ پایدار» را نمی‌گیرد.
+**بدون نسخهٔ پیش‌نمایش.** هر نسخه یک ریلیز واقعی است: تگ همان شمارهٔ نسخه است (`1.1.1`) و
+گردش‌کار آن را به‌عنوان Latest منتشر می‌کند. پیش‌نمایش‌های تک‌مرحله‌ای دیگر منتشر نمی‌شوند —
+بیلدهای `1.1.1.01-pre` و `1.1.1.02-pre` که حین توسعه ساخته شدند حذف شده‌اند. اگر روزی به تگی
+غیر از نسخه نیاز بود، گردش‌کار «Tagged build» را می‌توان دستی اجرا کرد؛ آن یکی با
+`--prerelease --latest=false` منتشر می‌کند.
 
 > رامش از طریق GitHub Releases منتشر می‌شود و هنوز صفحه‌ای در F-Droid برای بستهٔ
 > `com.ramesh.sms` وجود ندارد.
