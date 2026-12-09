@@ -4,7 +4,7 @@
 
 [English](#english) · [فارسی](#farsi)
 
-[![Version](https://img.shields.io/badge/version-1.2.0.01_(1020001)-blue.svg)](https://github.com/zodiacc7/ramesh/releases)
+[![Version](https://img.shields.io/badge/version-1.1.1_(1010199)-blue.svg)](https://github.com/zodiacc7/ramesh/releases)
 [![License: GPL-3.0](https://img.shields.io/badge/license-GPL--3.0-blue.svg)](LICENSE)
 [![Android 8.0+](https://img.shields.io/badge/Android-8.0%2B-3ddc84.svg)](https://developer.android.com/about/versions/oreo)
 
@@ -25,8 +25,9 @@ get through.
 > Ramesh is an independent app published under the `com.ramesh.sms` package id as a free
 > (GPL-3.0) open-source project.
 
-**Current release: 1.2.0.01 (build 1020001).** It supersedes 1.1.1 (build 1010199); the preview
-builds that led up to them have been removed, so there is one file to install instead of a dozen. Release notes live on the
+**Current release: 1.1.1 (build 1010199).** The newest build, **1.2.0.01** (build 1020001), is a
+preview of the M9/M10 work (underlined codes, links and numbers) and is published as a pre-release;
+1.0.0 is still there for anyone upgrading from it. Release notes live on the
 [releases page](https://github.com/zodiacc7/ramesh/releases) and in
 [`fastlane/metadata/android/en-US/changelogs/`](fastlane/metadata/android/en-US/changelogs);
 design notes are in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md), the open audit in
@@ -130,8 +131,8 @@ Then add the pattern in Filter Studio as a blocklist rule.
 ### Install
 
 1. Download the signed `ramesh-<version>-universal.apk` from
-   [GitHub Releases](https://github.com/zodiacc7/ramesh/releases) — **1.2.0.01** (build 1020001) is
-   the newest release. **1.1.1** (build 1010199) is the previous one, and **1.0.0** (build 1000) is
+   [GitHub Releases](https://github.com/zodiacc7/ramesh/releases) — **1.1.1** (build 1010199) is the
+   latest release. **1.2.0.01** (build 1020001) is a newer preview, and **1.0.0** (build 1000) is
    still there for anyone upgrading from it.
 2. Install it and open Ramesh.
 3. Grant SMS, contacts and notification permissions.
@@ -173,11 +174,12 @@ id `com.ramesh.sms.dev`, so it installs next to the regular app. It is the only 
 release workflow, which builds, signs and publishes `ramesh-<version>-universal.apk` together with
 its SHA-256 checksum and the bilingual release notes from `fastlane/metadata`.
 
-**No preview releases.** Every version is a real release: the tag is a bare version (`1.1.1`) and
-the workflow publishes it as the latest release. Per-fix previews are not published any more — the
-`1.1.1.01-pre` / `1.1.1.02-pre` builds used during development were removed. If a non-release tag is
-ever needed, the *Tagged build* workflow can still be dispatched by hand; it publishes with
-`--prerelease --latest=false`.
+**Releases and previews.** The build number decides, not the version name: a `versionCode` that
+ends in **99** is a finished release and is published as the latest release; any other build number
+is a preview of the line it belongs to and is published with `--prerelease --latest=false`, so it
+never takes the "latest release" link. Both are tagged with their `versionName` (`1.1.1`,
+`1.2.0.01`), and the workflow applies the rule by itself. Previews are pruned once the release of
+their line ships.
 
 > Ramesh is distributed through GitHub Releases; there is no F-Droid listing for
 > `com.ramesh.sms` yet.
@@ -277,7 +279,7 @@ Licensed under the **GNU GPL v3** — see [LICENSE](LICENSE).
 
 > رامش برنامه‌ای مستقل با شناسهٔ بستهٔ `com.ramesh.sms` و پروانهٔ آزاد GPL-3.0 است.
 
-**نسخهٔ فعلی: ۱.۲.۰.۰۱ (بیلد ۱۰۲۰۰۰۱) است.** جای ۱.۱.۱ (بیلد ۱۰۱۰۱۹۹) را می‌گیرد؛ پیش‌انتشارهایی که به این دو رسیدند از صفحهٔ ریلیزها حذف شده‌اند تا یک فایل برای نصب باشد. یادداشت نسخه‌ها در
+**نسخهٔ فعلی: ۱.۱.۱ (بیلد ۱۰۱۰۱۹۹) است.** تازه‌ترین بیلد، **۱.۲.۰.۰۱** (بیلد ۱۰۲۰۰۰۱)، پیش‌نمایش کار M9/M10 است (زیرخط کدها، لینک‌ها و شماره‌ها) و به‌صورت پیش‌انتشار منتشر شده است؛ **۱.۰.۰** هم برای کسانی که از آن ارتقا می‌دهند باقی مانده است. یادداشت نسخه‌ها در
 [صفحهٔ ریلیزها](https://github.com/zodiacc7/ramesh/releases) و پوشهٔ
 [`fastlane/metadata/android/fa-IR/changelogs/`](fastlane/metadata/android/fa-IR/changelogs) است؛
 مستندهای طراحی در [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)، بازبینی در
@@ -379,8 +381,8 @@ Licensed under the **GNU GPL v3** — see [LICENSE](LICENSE).
 ### نصب
 
 ۱. فایل امضاشدهٔ `ramesh-<version>-universal.apk` را از
-   [GitHub Releases](https://github.com/zodiacc7/ramesh/releases) دانلود کنید — تازه‌ترین نسخه **۱.۲.۰.۰۱**
-   (بیلد ۱۰۲۰۰۰۱) است. **۱.۱.۱** (بیلد ۱۰۱۰۱۹۹) نسخهٔ پیش از آن است و
+   [GitHub Releases](https://github.com/zodiacc7/ramesh/releases) دانلود کنید — **۱.۱.۱** (بیلد ۱۰۱۰۱۹۹)
+   آخرین نسخهٔ منتشرشده است. **۱.۲.۰.۰۱** (بیلد ۱۰۲۰۰۰۱) پیش‌نمایش تازه‌تر است و
    **۱.۰.۰** (بیلد ۱۰۰۰) هم برای کسانی که از آن ارتقا می‌دهند موجود است.
 ۲. نصب کنید و رامش را باز کنید.
 ۳. دسترسی پیامک، مخاطبین و اعلان را بدهید.
@@ -422,11 +424,11 @@ Licensed under the **GNU GPL v3** — see [LICENSE](LICENSE).
 می‌شود: فایل `ramesh-<version>-universal.apk` ساخته، امضا و همراه با چکیدهٔ SHA-256 و یادداشت‌های
 دوزبانهٔ نسخه (از `fastlane/metadata`) منتشر می‌شود.
 
-**بدون نسخهٔ پیش‌نمایش.** هر نسخه یک ریلیز واقعی است: تگ همان شمارهٔ نسخه است (`1.1.1`) و
-گردش‌کار آن را به‌عنوان Latest منتشر می‌کند. پیش‌نمایش‌های تک‌مرحله‌ای دیگر منتشر نمی‌شوند —
-بیلدهای `1.1.1.01-pre` و `1.1.1.02-pre` که حین توسعه ساخته شدند حذف شده‌اند. اگر روزی به تگی
-غیر از نسخه نیاز بود، گردش‌کار «Tagged build» را می‌توان دستی اجرا کرد؛ آن یکی با
-`--prerelease --latest=false` منتشر می‌کند.
+**ریلیز و پیش‌نمایش.** قاعده با شمارهٔ بیلد است، نه با نام نسخه: اگر `versionCode` به **۹۹**
+ختم شود، نسخهٔ نهایی است و به‌عنوان Latest منتشر می‌شود؛ هر بیلد دیگری پیش‌نمایشِ همان خط است و با
+`--prerelease --latest=false` منتشر می‌شود، پس هرگز جای «آخرین نسخه» را نمی‌گیرد. تگ هر دو همان
+`versionName` است (`1.1.1`، `1.2.0.01`) و گردش‌کار خودش این قاعده را اعمال می‌کند. پیش‌نمایش‌ها
+وقتی نسخهٔ نهاییِ همان خط منتشر شد پاک می‌شوند.
 
 > رامش از طریق GitHub Releases منتشر می‌شود و هنوز صفحه‌ای در F-Droid برای بستهٔ
 > `com.ramesh.sms` وجود ندارد.
