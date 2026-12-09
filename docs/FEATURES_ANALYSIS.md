@@ -40,8 +40,8 @@ M1 تا M3 را انجام بده» یا «همهٔ بخش ب».
 | **M5** | واکنش با لمس حباب | ✅ | دکمهٔ `AddReaction` در نوار کارها، `ReactionPickerDialog` را باز می‌کند | — |
 | **M6** | انتخاب چندتایی با نگه‌داشتن | ✅ | نوار انتخاب با کپی/اطلاعات/حذف و حذف گروهی (`ChatScreen.kt`، `ChatViewModel.selectedMessageIds`) | — |
 | **M7** | اشتراک‌گذاری متن پیام | ✅ | `ACTION_SEND` + انتخاب‌گر برنامه‌ها از نوار کارها | — |
-| **M9** | برجسته‌سازی کد یک‌بارمصرف | ✅ | تراشهٔ «کد …» در سمت چپ نوار کارها، با کپی خودِ کد (`findOtpHighlight`) | — |
-| **M10** | لینک، تاریخ و شمارهٔ تلفنِ قابل لمس | ✅ | در دیالوگ گزینه‌ها: لینک → مرورگر، شماره → تماس‌گیر، تاریخ → تغییر تقویم (`MessageLinkScanner` + `LinkAnnotation`) | — |
+| **M9** | برجسته‌سازی کد یک‌بارمصرف | ✅ | کدِ یک‌بارمصرف در متن حباب **زیرخط** می‌گیرد و با یک لمس کپی می‌شود، بدون منو؛ تراشهٔ «کد …» در نوار کارها هم سر جایش است (`findOtpHighlight`) | — |
+| **M10** | لینک، تاریخ و شمارهٔ تلفنِ قابل لمس | ✅ | زیرخط + اکشن متناسب روی لمس: لینک → کپی/باز کردن، شماره → کپی/تماس/پیام، تاریخ → تغییر تقویم (`MessageLinkScanner` + `MessageBodyText`) | — |
 
 **وضعیت:** همهٔ آیتم‌های این بخش در `1.1.0` (بیلد `1010099`) پیاده شده‌اند.
 
@@ -51,7 +51,7 @@ M1 تا M3 را انجام بده» یا «همهٔ بخش ب».
 | M3، M10 | حالت انتخاب متنِ حباب (`BasicTextField` در `MessageBubble.kt`) و دیالوگ «گزینه‌های پیام» در `ChatScreen.kt`، با `MessageLinkScanner` در `data/util/` |
 | M4 | همان دیالوگ «اطلاعات پیام» که از قبل بود |
 | M7 | `ACTION_SEND` در `ChatScreen` |
-| M9 | `findOtpHighlight` در `data/util/MessageLinkScanner.kt` |
+| M9، M10 | زیرخط و اکشن لمس در `ui/components/MessageLinks.kt` (`MessageBodyText`)، محدوده‌ها از `MessageLinkScanner.scan` و `findOtpHighlight` |
 | بازفرست | `ForwardMessageDialog` + `ChatViewModel.forwardMessage` |
 
 ---

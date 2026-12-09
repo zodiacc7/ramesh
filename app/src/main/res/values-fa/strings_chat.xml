@@ -45,4 +45,9 @@
     <string name="chat_undo_deleted">حذف شد — برای بازگرداندن بزنید</string>
     <string name="chat_send_pending">ارسال تا %1$d ثانیه</string>
     <string name="chat_send_cancel">لغو</string>
+    <string name="chat_link_copy">کپی</string>
+    <string name="chat_link_open">باز کردن</string>
+    <string name="chat_link_call">تماس</string>
+    <string name="chat_link_message">پیام</string>
+    <string name="chat_link_no_app">برنامه‌ای برای این کار پیدا نشد</string>
 </resources>

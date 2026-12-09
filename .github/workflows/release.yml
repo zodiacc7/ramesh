@@ -4,8 +4,11 @@ on:
   workflow_dispatch:
   push:
     tags:
-      # A bare version tag (1.0.0, 1.1.1) is a real release: signed APK, published as latest.
+      # A bare version tag is a real release: signed APK, published as latest. Three parts (1.1.1)
+      # and four parts (1.2.0.01) both count - the build whose versionCode ends in 99 is a release,
+      # and the versionName only says which line it belongs to.
       - "[0-9]+.[0-9]+.[0-9]+"
+      - "[0-9]+.[0-9]+.[0-9]+.[0-9]+"
 
 permissions:
   contents: write

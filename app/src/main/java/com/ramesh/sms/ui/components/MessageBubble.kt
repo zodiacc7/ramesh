@@ -107,6 +107,11 @@ fun MessageBubble(
     showAvatar: Boolean = false,
     avatar: (@Composable () -> Unit)? = null,
     appLanguage: AppLanguage = AppLanguage.SYSTEM,
+    /**
+     * Copies text under a tapped link, code or number. Passed straight through to [MessageBodyText],
+     * which owns the underline and the tap actions.
+     */
+    onCopyText: (String) -> Unit = {},
 ) {
     val isSent = message.isSent
     val look = AppearanceStore.current
@@ -203,7 +208,8 @@ fun MessageBubble(
                     onToggleDateFormat = onToggleDateFormat,
                     selectable = false,
                     tailPadding = tailPadding,
-                    inlineSelectKey = inlineSelectKey
+                    inlineSelectKey = inlineSelectKey,
+                    onCopyText = onCopyText
                 )
             }
         } else {
@@ -242,7 +248,8 @@ fun MessageBubble(
                     selectable = true,
                     tailPadding = tailPadding,
                     selectionResetKey = selectionResetKey,
-                    inlineSelectKey = inlineSelectKey
+                    inlineSelectKey = inlineSelectKey,
+                    onCopyText = onCopyText
                 )
             }
         }
@@ -266,7 +273,8 @@ private fun BubbleContent(
     selectable: Boolean,
     tailPadding: androidx.compose.ui.unit.Dp,
     selectionResetKey: Any = Unit,
-    inlineSelectKey: Int = 0
+    inlineSelectKey: Int = 0,
+    onCopyText: (String) -> Unit = {}
 ) {
     val look = AppearanceStore.current
     val scale = look.chatFontSize.scale
@@ -319,11 +327,14 @@ private fun BubbleContent(
                     )
                 }
             } else {
-                Text(
-                    text = message.body,
+                // Codes, links and phone numbers are underlined here and act on tap: a code copies,
+                // a link offers Copy/Open and a number Copy/Call/Message. Nothing else changes.
+                MessageBodyText(
+                    body = message.body,
                     style = bodyStyle,
                     color = contentColor,
-                    letterSpacing = 0.2.sp
+                    letterSpacing = 0.2.sp,
+                    onCopyText = onCopyText
                 )
             }
         }

@@ -1,0 +1,4 @@
+• One-time codes in a message are underlined; tap one to copy it, straight away and with no menu.
+• Links are underlined too: tap for Copy or Open.
+• Phone numbers are underlined: tap for Copy, Call or Message.
+• Long presses and taps on ordinary text still work exactly as before.
