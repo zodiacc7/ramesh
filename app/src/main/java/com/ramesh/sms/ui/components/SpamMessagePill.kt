@@ -86,6 +86,8 @@ fun SpamMessagePill(
     appLanguage: AppLanguage = AppLanguage.SYSTEM,
     /** Whether a freshly filtered message is marked "New" (Settings toggle). */
     showNewSpam: Boolean = true,
+    /** Copies a tapped link, code or number, like the bubble does. */
+    onCopyText: (String) -> Unit = {},
 ) {
     // Two-step delete, like everywhere else: the first tap turns the bin red and fills it, the
     // second one deletes. Nothing is asked in a dialog.
@@ -255,11 +257,16 @@ fun SpamMessagePill(
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         SelectionContainer {
-                            Text(
-                                text = message.body,
-                                style = MaterialTheme.typography.bodyMedium.contentAware().forMessageBody(message.body),
+                            // Spam is still a message: codes, links and numbers behave exactly as
+                            // they do in a bubble.
+                            MessageBodyText(
+                                body = message.body,
+                                style = MaterialTheme.typography.bodyMedium
+                                    .contentAware()
+                                    .forMessageBody(message.body)
+                                    .copy(lineHeight = 21.sp),
                                 color = MaterialTheme.colorScheme.onSurface,
-                                lineHeight = 21.sp,
+                                onCopyText = onCopyText,
                                 modifier = Modifier.padding(12.dp)
                             )
                         }

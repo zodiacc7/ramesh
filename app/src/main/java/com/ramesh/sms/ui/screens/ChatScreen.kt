@@ -1264,7 +1264,8 @@ private fun ChatMessageList(
                         isSelected = message.id in selectedMessageIds,
                         onLongClick = { onLongClick(message) },
                         onToggleSelect = { onTapMessage(message) },
-                        showNewSpam = showNewSpam
+                        showNewSpam = showNewSpam,
+                        onCopyText = copyToClipboard
                     )
                 } else {
                     val isTargetOfReset = (activeTextBubbleId == message.id)
@@ -1284,6 +1285,9 @@ private fun ChatMessageList(
                     MessageBubble(
                         message = message,
                         isHighlighted = isHighlighted,
+                        // A tapped link, code or number copies through the same path as Copy, so
+                        // the toast and the clipboard label stay identical.
+                        onCopyText = copyToClipboard,
                         simSlotNumber = simSlotNumber,
                         useShamsi = showShamsiDate,
                         appLanguage = appLanguage,

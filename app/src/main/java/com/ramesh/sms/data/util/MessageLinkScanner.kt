@@ -1,5 +1,7 @@
 package com.ramesh.sms.data.util
 
+import com.ramesh.sms.engine.OtpDetector
+
 /**
  * A part of a message body that should behave like a link.
  *
@@ -13,7 +15,7 @@ data class MessageSpan(
     /** The address to open: the URL itself, or the phone number without separators. */
     val value: String
 ) {
-    enum class Kind { URL, PHONE, DATE }
+    enum class Kind { URL, PHONE, DATE, OTP }
 }
 
 /**
@@ -23,9 +25,10 @@ data class MessageSpan(
  * sentence. Textra underlines all three and offers the matching action on tap, and that is what
  * this scanner feeds.
  *
- * The order matters. URLs are collected first and their ranges are then excluded from the phone and
- * date passes, because a URL such as `https://bank.example/1404/03/23` contains something that
- * looks like a Jalali date, and a link such as `https://t.me/joinchat/989121234567` ends in
+ * The order matters. One-time codes are claimed first: the digits of "رمز تأیید ۸۴۲۱۹۱" must copy
+ * as a code, not dial as a phone number. URLs come next, and their ranges are then excluded from the
+ * phone and date passes, because a URL such as `https://bank.example/1404/03/23` contains something
+ * that looks like a Jalali date, and a link such as `https://t.me/joinchat/989121234567` ends in
  * something that looks like a phone number. Overlapping spans would give one piece of text two
  * actions.
  *
@@ -47,6 +50,12 @@ object MessageLinkScanner {
     /** `1404/03/23`, `1404-03-23` and `2026/11/02`. */
     private val DATE = Regex("""(?<![0-9])(?:1[34][0-9]{2}|20[0-9]{2})[/-][01]?[0-9][/-][0-3]?[0-9](?![0-9])""")
 
+    /**
+     * Codes longer than this are left alone: a short code or a truncated bank number can sit near
+     * the word "code" in a template, and dialing it is the useful action there, not copying it.
+     */
+    private const val MAX_OTP_DIGITS = 8
+
     /** Punctuation a sentence glues to a URL: `…/page.` or `…/page,`. */
     private const val TRAILING_PUNCTUATION = ".,;:!?)]}»›…"
 
@@ -64,7 +73,22 @@ object MessageLinkScanner {
         val claimed = ArrayList<IntRange>(8)
         val spans = ArrayList<MessageSpan>(4)
 
+        // The one-time code is found by the engine's own detector, so the text that is underlined for
+        // copying is exactly the text the filter decided was a code. Only a short digit run can be
+        // one, so a number that merely sits near the word "code" still dials instead of copying.
+        val otpCode = OtpDetector.findCode(body)
+        val otp = if (otpCode != null && otpCode.length <= MAX_OTP_DIGITS) {
+            findOtpHighlight(body) { otpCode }
+        } else {
+            null
+        }
+        otp?.let { code ->
+            spans.add(MessageSpan(code.start, code.end, MessageSpan.Kind.OTP, code.code))
+            claimed.add(code.start until code.end)
+        }
+
         for (match in URL.findAll(searchable)) {
+            if (claimed.any { overlaps(it, match.range) }) continue
             var end = match.range.last + 1
             while (end > match.range.first && searchable[end - 1] in TRAILING_PUNCTUATION) end--
             if (end - match.range.first < 8) continue
@@ -89,7 +113,7 @@ object MessageLinkScanner {
 
         for (match in DATE.findAll(searchable)) {
             if (claimed.any { overlaps(it, match.range) }) continue
-            if (spans.any { it.kind == MessageSpan.Kind.PHONE && overlaps(it, match.range) }) continue
+            if (spans.any { it.kind != MessageSpan.Kind.DATE && overlaps(it, match.range) }) continue
             spans.add(
                 MessageSpan(
                     start = match.range.first,

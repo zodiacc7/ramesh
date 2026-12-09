@@ -45,4 +45,9 @@
     <string name="chat_undo_deleted">Deleted — tap to undo</string>
     <string name="chat_send_pending">Sending in %1$d s</string>
     <string name="chat_send_cancel">Cancel</string>
+    <string name="chat_link_copy">Copy</string>
+    <string name="chat_link_open">Open</string>
+    <string name="chat_link_call">Call</string>
+    <string name="chat_link_message">Message</string>
+    <string name="chat_link_no_app">No app to handle this</string>
 </resources>
