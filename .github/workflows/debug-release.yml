@@ -1,8 +1,8 @@
 name: Tagged build
 
-# Manual escape hatch for a tag that is not a release (for example the 1.1.1.02-pre per-fix
-# previews used before 1.1.1). It signs the same APK and publishes it with --prerelease and
-# --latest=false, so it can never take the "latest release" link.
+# Manual escape hatch for building a tag by hand instead of pushing it. It signs the same APK and
+# applies the same rule as the release workflow: a versionCode ending in 99 is a release, anything
+# else is a preview published with --prerelease --latest=false.
 #
 # This no longer triggers on push: versions are shipped as real releases. A bare version tag
 # (1.1.1) runs .github/workflows/release.yml and becomes the latest release. The rolling debug
@@ -11,7 +11,7 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: "Tag to publish, e.g. 1.1.1.02-pre (must be versionName-pre)"
+        description: "Tag to publish: versionName for a build ending in 99, versionName-pre otherwise"
         required: true
 
 permissions:
@@ -41,18 +41,27 @@ jobs:
             exit 1
           fi
           CODE=$(sed -nE 's/^[[:space:]]*versionCode = ([0-9]+).*/\1/p' app/build.gradle.kts)
-          TAG="${VERSION}-pre"
+          # Same rule as the release workflow: a versionCode ending in 99 is a finished release,
+          # anything else is a preview. Only a preview gets the -pre suffix and the prerelease flag.
+          if [[ "$CODE" == *99 ]]; then
+            KIND=release
+            TAG="$VERSION"
+          else
+            KIND=preview
+            TAG="${VERSION}-pre"
+          fi
           echo "version=$VERSION" >> "$GITHUB_OUTPUT"
           echo "code=$CODE" >> "$GITHUB_OUTPUT"
           echo "tag=$TAG" >> "$GITHUB_OUTPUT"
-          echo "App version is $VERSION (pre-release tag $TAG)"
+          echo "kind=$KIND" >> "$GITHUB_OUTPUT"
+          echo "App version is $VERSION (versionCode $CODE, $KIND, tag $TAG)"
 
       # Manual-only workflow: the tag comes from the dispatch input and must still match the
-      # version the app declares, so a preview cannot claim a version the code does not have.
-      - name: Ensure input tag matches versionName
+      # version the app declares, so a build cannot claim a version the code does not have.
+      - name: Ensure input tag matches the computed tag
         run: |
           if [[ "${{ inputs.tag }}" != "${{ steps.version.outputs.tag }}" ]]; then
-            echo "::error::Tag ${{ inputs.tag }} must equal versionName-pre ${{ steps.version.outputs.tag }}"
+            echo "::error::Tag ${{ inputs.tag }} must equal ${{ steps.version.outputs.tag }} for versionName ${{ steps.version.outputs.version }} (versionCode ${{ steps.version.outputs.code }})"
             exit 1
           fi
 
@@ -104,11 +113,12 @@ jobs:
           cp app/build/outputs/apk/release/app-release.apk "dist/ramesh-${TAG}-universal.apk"
           sha256sum dist/*.apk | tee dist/SHA256SUMS
 
-      - name: Publish GitHub Pre-release
+      - name: Publish GitHub Release
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ steps.version.outputs.tag }}
           CODE: ${{ steps.version.outputs.code }}
+          KIND: ${{ steps.version.outputs.kind }}
         run: |
           # Curated, bilingual notes from fastlane (keyed by versionCode), like the stable releases.
           NOTES="--generate-notes"
@@ -124,10 +134,15 @@ jobs:
             NOTES="--notes-file $BODY"
             echo "Using release notes from $EN_NOTES (+ $FA_NOTES)"
           fi
+          # A preview never takes the "latest release" link; a finished build may.
+          if [[ "$KIND" == "preview" ]]; then
+            PRERELEASE="--prerelease --latest=false"
+          else
+            PRERELEASE=""
+          fi
           gh release create "$TAG" \
             --title "$TAG" \
             $NOTES \
-            --prerelease \
-            --latest=false \
+            $PRERELEASE \
             "dist/ramesh-${TAG}-universal.apk" \
             dist/SHA256SUMS

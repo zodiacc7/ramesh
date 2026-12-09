@@ -4,9 +4,9 @@ on:
   workflow_dispatch:
   push:
     tags:
-      # A bare version tag is a real release: signed APK, published as latest. Three parts (1.1.1)
-      # and four parts (1.2.0.01) both count - the build whose versionCode ends in 99 is a release,
-      # and the versionName only says which line it belongs to.
+      # A bare version tag signs and publishes the APK. Three parts (1.1.1) and four parts (1.2.0.01)
+      # both count; whether the result is a real release or a preview is decided by the build
+      # number, not by the tag: a versionCode ending in 99 is a release, anything else is a preview.
       - "[0-9]+.[0-9]+.[0-9]+"
       - "[0-9]+.[0-9]+.[0-9]+.[0-9]+"
 
@@ -37,9 +37,17 @@ jobs:
             echo "::error::versionName must not include a 'v' prefix (got $VERSION)"
             exit 1
           fi
+          # The build number decides what this build is. The last two digits are the rule: 99 is a
+          # finished release, anything else is a preview of the line it belongs to.
+          if [[ "$CODE" == *99 ]]; then
+            KIND=release
+          else
+            KIND=preview
+          fi
           echo "version=$VERSION" >> "$GITHUB_OUTPUT"
           echo "code=$CODE" >> "$GITHUB_OUTPUT"
-          echo "App version is $VERSION (versionCode $CODE)"
+          echo "kind=$KIND" >> "$GITHUB_OUTPUT"
+          echo "App version is $VERSION (versionCode $CODE, $KIND)"
 
       - name: Ensure git tag matches versionName
         if: github.ref_type == 'tag'
@@ -108,12 +116,14 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           VERSION: ${{ steps.version.outputs.version }}
           CODE: ${{ steps.version.outputs.code }}
+          KIND: ${{ steps.version.outputs.kind }}
         run: |
-          # Beta builds (1.2.0-beta.1) are always published as prereleases so that nobody gets
-          # them through the "latest release" link.
+          # A preview is published as a prerelease with --latest=false, so it can never take the
+          # "latest release" link and nobody installs half-finished work by accident.
           PRERELEASE=""
-          if [[ "$VERSION" == *-* ]]; then
+          if [[ "$KIND" == "preview" ]]; then
             PRERELEASE="--prerelease"
+            echo "versionCode $CODE does not end in 99: publishing $VERSION as a preview"
           fi
           APK="dist/ramesh-${VERSION}-universal.apk"
 
@@ -152,7 +162,11 @@ jobs:
             return 1
           }
 
-          upload create "$VERSION" --title "$VERSION" $NOTES $PRERELEASE --verify-tag "$APK"
+          if [[ "$KIND" == "preview" ]]; then
+            upload create "$VERSION" --title "$VERSION" $NOTES $PRERELEASE --latest=false --verify-tag "$APK"
+          else
+            upload create "$VERSION" --title "$VERSION" $NOTES --verify-tag "$APK"
+          fi
           gh release upload "$VERSION" dist/SHA256SUMS --clobber
 
           # Make sure the release is public (gh leaves it as a draft if an upload failed).
