@@ -766,6 +766,8 @@ fun ChatScreen(
                     inlineSelectTick = inlineSelectTick,
                     onBubbleTouched = { id -> activeTextBubbleId = id },
                     onOutsideTap = onClearTextSelection,
+                    // A tapped code, link or number copies through the same path as Copy.
+                    onCopyText = copyToClipboard,
                     address = state.address,
                     contactName = state.contactName,
                     photoUri = state.photoUri,
@@ -1164,7 +1166,9 @@ private fun ChatMessageList(
     /** A message waiting out the send delay: shown in the list until it is sent or cancelled. */
     pendingSendText: String? = null,
     pendingSendSecondsLeft: Int = 0,
-    onCancelPendingSend: () -> Unit = {}
+    onCancelPendingSend: () -> Unit = {},
+    /** Copies a tapped code, link or number; the bubble owns the underline and the menu. */
+    onCopyText: (String) -> Unit = {}
 ) {
     val look = AppearanceStore.current
     val simSlotMap = remember(availableSims) {
@@ -1265,7 +1269,7 @@ private fun ChatMessageList(
                         onLongClick = { onLongClick(message) },
                         onToggleSelect = { onTapMessage(message) },
                         showNewSpam = showNewSpam,
-                        onCopyText = copyToClipboard
+                        onCopyText = onCopyText
                     )
                 } else {
                     val isTargetOfReset = (activeTextBubbleId == message.id)
@@ -1285,9 +1289,7 @@ private fun ChatMessageList(
                     MessageBubble(
                         message = message,
                         isHighlighted = isHighlighted,
-                        // A tapped link, code or number copies through the same path as Copy, so
-                        // the toast and the clipboard label stay identical.
-                        onCopyText = copyToClipboard,
+                        onCopyText = onCopyText,
                         simSlotNumber = simSlotNumber,
                         useShamsi = showShamsiDate,
                         appLanguage = appLanguage,
