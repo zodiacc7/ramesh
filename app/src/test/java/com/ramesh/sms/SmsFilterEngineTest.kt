@@ -755,7 +755,7 @@ l.snpy.ir/iouvc"""
         )
         evaded.forEach { sample ->
             assertTrue(
-                "Expected evaded variant to match: ${sample.ornaments()}",
+                "Expected evaded variant to match: ${escapeInvisible(sample)}",
                 SmsFilterEngine.testPattern(evasionPattern, isRegex = true, sampleText = sample).isMatch
             )
         }
@@ -819,5 +819,16 @@ l.snpy.ir/iouvc"""
 
         assertEquals(FilterAction.NORMAL, result.action)
         assertTrue("The OTP allowlist should still be what saves this message", result.isAllowlisted)
+    }
+
+    /** Marks Unicode format characters in a test message so a failure says which one broke. */
+    private fun escapeInvisible(text: String): String = buildString {
+        for (ch in text) {
+            if (Character.getType(ch) == Character.FORMAT) {
+                append("<U+").append(String.format("%04X", ch.code)).append(">")
+            } else {
+                append(ch)
+            }
+        }
     }
 }
