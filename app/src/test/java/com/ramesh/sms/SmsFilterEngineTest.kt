@@ -824,7 +824,7 @@ l.snpy.ir/iouvc"""
     /** Marks Unicode format characters in a test message so a failure says which one broke. */
     private fun escapeInvisible(text: String): String = buildString {
         for (ch in text) {
-            if (Character.getType(ch) == Character.FORMAT) {
+            if (Character.getType(ch) == Character.FORMAT.toInt()) {
                 append("<U+").append(String.format("%04X", ch.code)).append(">")
             } else {
                 append(ch)
