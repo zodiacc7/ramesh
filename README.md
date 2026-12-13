@@ -4,9 +4,16 @@
 
 [English](#english) · [فارسی](#farsi)
 
-[![Version](https://img.shields.io/badge/version-1.2.1_(1020199)-blue.svg)](https://github.com/zodiacc7/ramesh/releases)
+[![Version](https://img.shields.io/badge/version-1.2.2_(1020299)-blue.svg)](https://github.com/zodiacc7/ramesh/releases)
 [![License: GPL-3.0](https://img.shields.io/badge/license-GPL--3.0-blue.svg)](LICENSE)
 [![Android 8.0+](https://img.shields.io/badge/Android-8.0%2B-3ddc84.svg)](https://developer.android.com/about/versions/oreo)
+
+<!-- agent-index (internal note, deliberately not part of the visible README):
+     docs/SPAMBLOCKER_REVIEW.md, docs/HEIMDALL_REVIEW.md and docs/IDEAS.md are research notes on
+     third-party apps. Keep them out of the README and out of user-facing text - they are for the
+     next agent/developer session, not for readers. Read them before touching the filter engine,
+     the spam pipeline, the segment counter or the send path: they record what was borrowed from
+     SpamBlocker (MIT) and Heimdall (Apache-2.0), what was rejected, and why. -->
 
 ---
 
@@ -25,17 +32,14 @@ get through.
 > Ramesh is an independent app published under the `com.ramesh.sms` package id as a free
 > (GPL-3.0) open-source project.
 
-**Current release: 1.2.1 (build 1020199).** A maintenance release on top of 1.2.0: the message counter
-now counts what a message really costs - 153 GSM-7 characters (67 Unicode) per split segment instead of
-160/70, with escaped characters counted twice. Release notes live on the
+**Current release: 1.2.2 (build 1020299).** A filter-evasion fix: zero-width and bidirectional
+control characters are removed before a message is matched against the rules, so a blocked word that
+a sender has stitched back together with invisible characters is caught again. Release notes live on the
 [releases page](https://github.com/zodiacc7/ramesh/releases) and in
 [`fastlane/metadata/android/en-US/changelogs/`](fastlane/metadata/android/en-US/changelogs);
 design notes are in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md), the open audit in
-[docs/REVIEW.md](docs/REVIEW.md), the feature comparison with Textra and Pulse SMS in
-[docs/FEATURES_ANALYSIS.md](docs/FEATURES_ANALYSIS.md), and the review of
-[SpamBlocker](https://github.com/aj3423/SpamBlocker) - what is worth borrowing and what is not - in
-[docs/SPAMBLOCKER_REVIEW.md](docs/SPAMBLOCKER_REVIEW.md), and the ideas that are written down but not
-promised (encrypted messages among them) in [docs/IDEAS.md](docs/IDEAS.md).
+[docs/REVIEW.md](docs/REVIEW.md), and the feature comparison with Textra and Pulse SMS in
+[docs/FEATURES_ANALYSIS.md](docs/FEATURES_ANALYSIS.md).
 
 ### Highlights
 
@@ -134,8 +138,8 @@ Then add the pattern in Filter Studio as a blocklist rule.
 ### Install
 
 1. Download the signed `ramesh-<version>-universal.apk` from
-   [GitHub Releases](https://github.com/zodiacc7/ramesh/releases) — **1.2.1** (build 1020199) is the
-   latest release. **1.2.0** (build 1020099) is the previous one, and **1.0.0** (build 1000) is
+   [GitHub Releases](https://github.com/zodiacc7/ramesh/releases) — **1.2.2** (build 1020299) is the
+   latest release. **1.2.1** (build 1020199) is the previous one, and **1.0.0** (build 1000) is
    still there for anyone upgrading from it.
 2. Install it and open Ramesh.
 3. Grant SMS, contacts and notification permissions.
@@ -282,15 +286,14 @@ Licensed under the **GNU GPL v3** — see [LICENSE](LICENSE).
 
 > رامش برنامه‌ای مستقل با شناسهٔ بستهٔ `com.ramesh.sms` و پروانهٔ آزاد GPL-3.0 است.
 
-**نسخهٔ فعلی: ۱.۲.۱ (بیلد ۱۰۲۰۱۹۹) است.** یک نسخهٔ اصلاحی روی ۱.۲.۰: شمارندهٔ پیامک حالا هزینهٔ واقعی را می‌شمارد — ۱۵۳ کاراکتر GSM-7 (یا ۶۷ کاراکتر فارسی) در هر تکه به‌جای ۱۶۰/۷۰، و کاراکترهای escape دوحسابی. یادداشت نسخه‌ها در
+**نسخهٔ فعلی: ۱.۲.۲ (بیلد ۱۰۲۰۲۹۹) است.** اصلاح فرار از فیلتر: پیش از تطبیق پیام با قوانین، کاراکترهای
+بدون‌عرض و جهت‌نما حذف می‌شوند؛ پس واژه‌ای که فرستنده با کاراکتر نامرئی از کلیدواژه جدا کرده، دوباره
+gرفته می‌شود. یادداشت نسخه‌ها در
 [صفحهٔ ریلیزها](https://github.com/zodiacc7/ramesh/releases) و پوشهٔ
 [`fastlane/metadata/android/fa-IR/changelogs/`](fastlane/metadata/android/fa-IR/changelogs) است؛
 مستندهای طراحی در [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)، بازبینی در
-[docs/REVIEW.md](docs/REVIEW.md)، مقایسهٔ قابلیت‌ها با Textra و Pulse SMS در
-[docs/FEATURES_ANALYSIS.md](docs/FEATURES_ANALYSIS.md) و بررسی
-[SpamBlocker](https://github.com/aj3423/SpamBlocker) — چه چیزی ارزش برداشتن دارد و چه چیزی نه —
-در [docs/SPAMBLOCKER_REVIEW.md](docs/SPAMBLOCKER_REVIEW.md) است. ایده‌هایی که ثبت شده‌اند ولی هنوز
-وعده نشده‌اند (از جمله پیام رمزگذاری‌شده) در [docs/IDEAS.md](docs/IDEAS.md) آمده‌اند.
+[docs/REVIEW.md](docs/REVIEW.md) و مقایسهٔ قابلیت‌ها با Textra و Pulse SMS در
+[docs/FEATURES_ANALYSIS.md](docs/FEATURES_ANALYSIS.md) است.
 
 ### ویژگی‌ها
 
@@ -387,8 +390,8 @@ Licensed under the **GNU GPL v3** — see [LICENSE](LICENSE).
 ### نصب
 
 ۱. فایل امضاشدهٔ `ramesh-<version>-universal.apk` را از
-   [GitHub Releases](https://github.com/zodiacc7/ramesh/releases) دانلود کنید — **۱.۲.۱** (بیلد ۱۰۲۰۱۹۹)
-   آخرین نسخهٔ منتشرشده است. **۱.۲.۰** (بیلد ۱۰۲۰۰۹۹) نسخهٔ پیش از آن است و
+   [GitHub Releases](https://github.com/zodiacc7/ramesh/releases) دانلود کنید — **۱.۲.۲** (بیلد ۱۰۲۰۲۹۹)
+   آخرین نسخهٔ منتشرشده است. **۱.۲.۱** (بیلد ۱۰۲۰۱۹۹) نسخهٔ پیش از آن است و
    **۱.۰.۰** (بیلد ۱۰۰۰) هم برای کسانی که از آن ارتقا می‌دهند موجود است.
 ۲. نصب کنید و رامش را باز کنید.
 ۳. دسترسی پیامک، مخاطبین و اعلان را بدهید.

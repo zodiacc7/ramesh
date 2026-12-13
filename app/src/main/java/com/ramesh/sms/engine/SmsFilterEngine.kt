@@ -187,6 +187,33 @@ class SmsFilterEngine(
         private val compiledPatterns = ConcurrentHashMap<String, Pattern>()
         private val arabicDiacritics = Regex("[\\u064B-\\u065F\\u0670\\u06D6-\\u06ED]")
 
+        /**
+         * Invisible BMP formatting characters: the ones a spammer slips between letters to smuggle a
+         * blocked word past a keyword filter (ZWSP inside `loan`, ZWJ inside `لغو`, a BOM before
+         * `وام`), the bidi controls that Persian traffic also carries legitimately, and soft hyphen.
+         *
+         * ZWNJ (U+200C) is deliberately NOT in here: it is real Persian orthography, and it is
+         * mapped to a space further down - which is the shape every built-in preset was written and
+         * tested against. Deleting it would silently change how words match.
+         */
+        private val invisibleControlChars = Regex(
+            "[\\u00AD\\u0600-\\u0605\\u061C\\u06DD\\u070F\\u08E2" +
+                "\\u200B\\u200D-\\u200F" +
+                "\\u202A-\\u202E\\u2060-\\u2064\\u2066-\\u206F" +
+                "\\uFEFF\\uFFF9-\\uFFFB]"
+        )
+
+        /**
+         * The supplementary-plane controls, kept in their own pattern so the class stays
+         * homogeneous: Java's regex engine handles a non-negated class of surrogate-pair code
+         * points as whole characters, which is what the `\x{...}` escapes below are for. Unicode tag characters
+         * (U+E0020..U+E007F) render a message empty to the reader while still carrying text.
+         */
+        private val invisibleTagChars = Regex(
+            "[\\x{110BD}\\x{110CD}\\x{1BCA0}-\\x{1BCA3}\\x{1D173}-\\x{1D17A}" +
+                "\\x{E0001}\\x{E0020}-\\x{E007F}]"
+        )
+
         private fun compiledPattern(patternStr: String, flags: Int): Pattern {
             val cacheKey = "$flags\u0000$patternStr"
             return compiledPatterns.getOrPut(cacheKey) {
@@ -247,8 +274,17 @@ class SmsFilterEngine(
             }
         }
 
+        /**
+         * The comparison form of a message body or a rule pattern.
+         *
+         * Only the filter engine may use the result: it is not the text that gets stored or shown,
+         * and character offsets do not survive it. Anything that highlights a span inside the
+         * message (links, phone numbers, codes) runs on the raw body instead.
+         */
         fun normalizePersianText(text: String): String {
             return text
+                .replace(invisibleControlChars, "") // filter evasion: zero-width and bidi controls
+                .replace(invisibleTagChars, "")     // ... and the invisible tag characters
                 .replace('\u064A', '\u06CC') // Arabic Yeh -> Persian Yeh
                 .replace('\u0643', '\u06A9') // Arabic Kaf -> Persian Kaf
                 .replace('\u200C', ' ')       // ZWNJ -> space for flexible matching
