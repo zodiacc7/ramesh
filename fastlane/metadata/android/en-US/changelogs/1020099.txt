@@ -1,0 +1,6 @@
+• Codes, links and phone numbers in a message are underlined and act on tap: a code copies straight away, a link offers Copy/Open, a number offers Copy/Call/Message.
+• Long codes are copied whole: tracking numbers, card numbers and ticket ids like PAY-14332557-Y4C2P9.
+• Dates like 10-09-1405 16:26 are no longer mistaken for numbers; USSD requests such as #21*1000* are dialed.
+• Links written without https:// (l.snpp.link/ewpa3) are found again.
+• Amounts (2,000,000ریال، 100000تومان)، counts (30روزه) and reply keywords (لغو11) are no longer underlined; short landlines like 0219696 are dialable.
+• Underlined text no longer disturbs the right-to-left layout, and Settings › About shows the build number.
