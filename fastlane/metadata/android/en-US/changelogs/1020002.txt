@@ -1,0 +1,6 @@
+• Long codes are copyable: tracking numbers, card numbers and ticket IDs like PAY-14332557-Y4C2P9 are underlined and copied whole.
+• Codes glued to punctuation (کد:abc123) are copied without the label, and no longer half.
+• Dates like 10-09-1405 16:26 are no longer mistaken for phone numbers; the clock goes with the date.
+• USSD requests such as #21*1000* and *100# are recognised and dialed, not treated as numbers.
+• Links such as l.snpp.link/ewpa3 and survey.porsline.ir/s/… are found without https://.
+• Underlined text no longer breaks the right-to-left layout of a Persian sentence.

@@ -40,8 +40,8 @@ M1 تا M3 را انجام بده» یا «همهٔ بخش ب».
 | **M5** | واکنش با لمس حباب | ✅ | دکمهٔ `AddReaction` در نوار کارها، `ReactionPickerDialog` را باز می‌کند | — |
 | **M6** | انتخاب چندتایی با نگه‌داشتن | ✅ | نوار انتخاب با کپی/اطلاعات/حذف و حذف گروهی (`ChatScreen.kt`، `ChatViewModel.selectedMessageIds`) | — |
 | **M7** | اشتراک‌گذاری متن پیام | ✅ | `ACTION_SEND` + انتخاب‌گر برنامه‌ها از نوار کارها | — |
-| **M9** | برجسته‌سازی کد یک‌بارمصرف | ✅ | کدِ یک‌بارمصرف در متن حباب **زیرخط** می‌گیرد و با یک لمس کپی می‌شود، بدون منو؛ تراشهٔ «کد …» در نوار کارها هم سر جایش است (`findOtpHighlight`) | — |
-| **M10** | لینک، تاریخ و شمارهٔ تلفنِ قابل لمس | ✅ | زیرخط + اکشن متناسب روی لمس: لینک → کپی/باز کردن، شماره → کپی/تماس/پیام، تاریخ → تغییر تقویم (`MessageLinkScanner` + `MessageBodyText`) | — |
+| **M9** | برجسته‌سازی کد یک‌بارمصرف | ✅ | کد (کد یک‌بارمصرف، کد مرسوله/کارت، کد تخفیف مثل `PAY-14332557-Y4C2P9`) در حباب **زیرخط** می‌گیرد و با یک لمس کپی می‌شود، بدون منو و بدون برچسبِ چسبیده (`findOtpHighlight` + `Tokenizer`) | — |
+| **M10** | لینک، تاریخ و شمارهٔ تلفنِ قابل لمس | ✅ | زیرخط + اکشن متناسب: لینک (حتی بدون `https://`) → کپی/باز کردن، شماره → کپی/تماس/پیام، کد دستوری `#21*1000*` → شماره‌گیری، تاریخ (با ساعت) → تغییر تقویم (`MessageLinkScanner` + `MessageBodyText`) | — |
 
 **وضعیت:** همهٔ آیتم‌های این بخش در `1.1.0` (بیلد `1010099`) پیاده شده‌اند.
 
@@ -51,7 +51,7 @@ M1 تا M3 را انجام بده» یا «همهٔ بخش ب».
 | M3، M10 | حالت انتخاب متنِ حباب (`BasicTextField` در `MessageBubble.kt`) و دیالوگ «گزینه‌های پیام» در `ChatScreen.kt`، با `MessageLinkScanner` در `data/util/` |
 | M4 | همان دیالوگ «اطلاعات پیام» که از قبل بود |
 | M7 | `ACTION_SEND` در `ChatScreen` |
-| M9، M10 | زیرخط و اکشن لمس در `ui/components/MessageLinks.kt` (`MessageBodyText`)، محدوده‌ها از `MessageLinkScanner.scan` و `findOtpHighlight` |
+| M9، M10 | زیرخط و اکشن لمس در `ui/components/MessageLinks.kt` (`MessageBodyText`)، محدوده‌ها از `MessageLinkScanner.scan`، `Tokenizer` و `findOtpHighlight` |
 | بازفرست | `ForwardMessageDialog` + `ChatViewModel.forwardMessage` |
 
 ---
