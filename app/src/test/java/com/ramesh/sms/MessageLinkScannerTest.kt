@@ -367,4 +367,22 @@ class MessageLinkScannerTest {
             spans("با 09121234567 تماس بگیرید").single { it.kind == MessageSpan.Kind.PHONE }.value
         )
     }
+
+    @Test
+    fun `an amount is not underlined whatever script its unit is written in`() {
+        // "ريال" with the Arabic yeh and "تومان" with the Persian one: the rule is the script, not
+        // a list of currency words.
+        assertTrue(spans("2,000,000ريال").isEmpty())
+        assertTrue(spans("100000تومان").isEmpty())
+        assertTrue(spans("100000 ريال").isEmpty())
+        assertTrue(spans("2,000,000ریال").isEmpty())
+    }
+
+    @Test
+    fun `an ascii code next to an amount is still copyable`() {
+        val body = "کد پیگیری AB12CD دارد و مبلغ 100000تومان است"
+        val codes = spans(body).filter { it.kind == MessageSpan.Kind.CODE }
+
+        assertEquals(listOf("AB12CD"), codes.map { it.value })
+    }
 }

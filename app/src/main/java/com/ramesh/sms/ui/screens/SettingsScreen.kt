@@ -170,9 +170,12 @@ fun SettingsScreen(
     // Read once: the file is small, and reading it on every recomposition of a long list is waste.
     var crashLog by remember { mutableStateOf(CrashLog.read(context)) }
 
+    // "1.2.0.05 (1020005)": the build number is the part that says which download is installed, and
+    // it is the part that decides whether a build is a release (ends in 99) or a preview.
     val appVersion = remember(context) {
         runCatching {
-            context.packageManager.getPackageInfo(context.packageName, 0).versionName
+            val info = context.packageManager.getPackageInfo(context.packageName, 0)
+            "${info.versionName} (${if (android.os.Build.VERSION.SDK_INT >= 28) info.longVersionCode else @Suppress("DEPRECATION") info.versionCode.toLong()})"
         }.getOrNull().orEmpty()
     }
 

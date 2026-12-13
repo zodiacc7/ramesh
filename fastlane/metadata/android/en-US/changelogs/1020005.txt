@@ -1,0 +1,2 @@
+• Any text that glues a number to a non-Latin word — 2,000,000ریال، 100000تومان، 100000 ريال — stays plain; the rule is now the script, not a list of unit words.
+• Settings › About shows the version together with the build number, so it is obvious which download is installed.

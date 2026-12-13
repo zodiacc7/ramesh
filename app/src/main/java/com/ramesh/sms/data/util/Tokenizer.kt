@@ -114,17 +114,18 @@ object Tokenizer {
         val code = core.substring(innerStart, innerEnd)
         val codeStart = wordStart + start + innerStart
 
-        // An amount with its unit glued on is money, whatever it contains: "2,000,000ریال" and
-        // "100000تومان" are not codes, and underlining them was the last false positive.
-        if (isAmountWithUnit(code)) return null
-
         val letters = code.count { it.isLetter() }
         val digits = code.count { it.isDigit() }
 
+        // A code is written in ASCII. A token that mixes digits with letters of another script is
+        // a number with a word glued to it - "2,000,000ریال", "100000تومان", "لغو11",
+        // "مبلغ2563320", "30روزه" - and never a code. This is a rule, not a list of currency
+        // words: a unit spelled with the Arabic yeh ("ريال") or any word not in a list is caught
+        // the same way.
+        if (hasNonAsciiLetter(code) && letters > 0) return null
+
         // Letters plus a real run of digits: the whole token belongs together, dashes included -
-        // but only when the token starts like a code. A Persian word with a number glued on it
-        // ("مبلغ2563320", "لغو11") is a word and a count, and a code never starts with a letter of
-        // the sentence's own script.
+        // but only when the token starts like a code.
         if (letters > 0 && digits >= PREFIXED_CODE_DIGITS && startsLikeCode(code)) {
             return MessageToken(codeStart, codeStart + code.length, TokenKind.COPYABLE, code)
         }
@@ -136,6 +137,7 @@ object Tokenizer {
         // piece of it, so "codeBF200ACBNZGJLO5" still yields the code on its own.
         var best: String? = null
         for (part in code.split('-', '_')) {
+            if (hasNonAsciiLetter(part)) continue
             if (isCodeLike(part) && (best == null || part.length > best.length)) best = part
         }
         val found = best ?: return null
@@ -145,25 +147,13 @@ object Tokenizer {
     }
 
     /**
-     * `2,000,000ریال`, `100000تومان`, `۳۰درصد`: a number with a currency or unit word glued to it.
+     * True when the token carries a letter outside ASCII, such as a Persian or Arabic one.
      *
-     * These are the amounts that were still being underlined. The unit may carry a space
-     * ("100000 تومان"), which is handled here because the token keeps the unit with the number.
+     * Such a token is never a code: codes are Latin. Whatever the message glues a number to - a
+     * currency ("تومان", "ريال" with the Arabic yeh), a count ("روزه"), a keyword ("لغو") - the
+     * token is text from the sentence and must stay plain.
      */
-    private fun isAmountWithUnit(code: String): Boolean {
-        val withoutSeparators = code.filterNot { it.isDigit() || it == ',' || it == '،' || it.isWhitespace() }
-        if (withoutSeparators.isEmpty()) return false
-        // Any letter left over means a unit or a word was glued to the digits. The digits alone are
-        // never a code of their own here unless they are long enough to be a tracking number,
-        // which has no letters at all and is therefore not in this branch.
-        return UNITS.any { withoutSeparators.startsWith(it) } && code.any { it.isDigit() }
-    }
-
-    /** Currency and unit words that turn the digits beside them into an amount. */
-    private val UNITS = listOf(
-        "تومان", "تومن", "ریال", "درصد", "میلیون", "میلیارد", "هزار", "دلار", "یورو",
-        "ریال‌", "تومان‌", "عدد", "عدد‌", "نفر", "روز", "روزه", "ماه", "ساعت", "دقیقه", "ثانیه"
-    )
+    private fun hasNonAsciiLetter(token: String): Boolean = token.any { it.isLetter() && it.code > 127 }
 
     /**
      * A code starts with an ASCII letter or a digit.
