@@ -54,15 +54,39 @@ private class LinkedBody(
 private fun linkedBody(body: String, underlineColor: androidx.compose.ui.graphics.Color): LinkedBody {
     // Dates are deliberately left alone: they are not underlined and keep the timestamp row's own
     // calendar switch, so a message never turns a date into a menu.
+    //
+    // The underline is drawn one character at a time, and a character that carries no underline is
+    // pushed back with a `pop` before the next one is added. Adding a style over a range does not do
+    // that: the composed line then starts at the underline and the bidi algorithm has nothing before
+    // it to anchor the direction on, so a Persian sentence with a code in it came out with the code
+    // and its punctuation on the wrong side.
     val spans = MessageLinkScanner.scan(body).filter { it.kind != MessageSpan.Kind.DATE }
     if (spans.isEmpty()) return LinkedBody(AnnotatedString(body), emptyList())
     val style = SpanStyle(
         textDecoration = TextDecoration.Underline,
         color = underlineColor
     )
+    // Plain paragraph direction, so the bubble's own layout decides it. `pop` must never be the
+    // first thing in the builder: an unbalanced pop is silently dropped, but starting with one
+    // leaves an empty span behind.
     val annotated = buildAnnotatedString {
-        append(body)
-        spans.forEach { addStyle(style, it.start, it.end) }
+        var spanIndex = 0
+        var underlined = false
+        for (index in body.indices) {
+            while (spanIndex < spans.size && index >= spans[spanIndex].end) spanIndex++
+            val inSpan = spanIndex < spans.size &&
+                index >= spans[spanIndex].start &&
+                index < spans[spanIndex].end
+            if (inSpan && !underlined) {
+                pushStyle(style)
+                underlined = true
+            } else if (!inSpan && underlined) {
+                pop()
+                underlined = false
+            }
+            append(body[index])
+        }
+        if (underlined) pop()
     }
     return LinkedBody(annotated, spans)
 }
@@ -164,9 +188,17 @@ fun MessageBodyText(
                             composeMessage(context, tapped.value)
                         }
                     }
+                    // A USSD request is dialed, never copied into the composer: `Action.DIAL` shows it
+                    // in the dialer's code field, which is the only place it can be run from.
+                    MessageSpan.Kind.USSD -> {
+                        LinkMenuItem(stringResource(R.string.chat_link_call)) {
+                            menuSpan = null
+                            dialUssd(context, tapped.value)
+                        }
+                    }
                     // A code is copied straight from the tap and a date keeps the timestamp row's
                     // own behaviour, so neither ever opens this menu.
-                    MessageSpan.Kind.OTP, MessageSpan.Kind.DATE -> Unit
+                    MessageSpan.Kind.OTP, MessageSpan.Kind.CODE, MessageSpan.Kind.DATE -> Unit
                 }
             }
         }
@@ -189,6 +221,17 @@ private fun openUrl(context: Context, url: String) {
 /** The dialer with the number filled in; the user still presses call themselves. */
 private fun dial(context: Context, number: String) {
     startSafely(context, Intent(Intent.ACTION_DIAL, Uri.fromParts("tel", number, null)))
+}
+
+/**
+ * A USSD request is dialed, not called: `*` and `#` are legal in a `tel:` URI only when they are
+ * encoded, and leaving them raw made some dialers drop the request instead of opening it.
+ */
+private fun dialUssd(context: Context, code: String) {
+    val encoded = code
+        .replace("*", Uri.encode("*"))
+        .replace("#", Uri.encode("#"))
+    startSafely(context, Intent(Intent.ACTION_DIAL, Uri.parse("tel:$encoded")))
 }
 
 /** The composer addressed to the number - Ramesh itself answers to `smsto:`. */

@@ -181,4 +181,103 @@ class MessageLinkScannerTest {
 
         assertTrue(found.isEmpty())
     }
+
+    // The cases from real messages, one test each.
+
+    @Test
+    fun `a support ticket code is copied whole, dashes included`() {
+        val body = "کاربر گرامی درخواست شما با شماره PAY-14332557-Y4C2P9  در سامانه پشتیبانی اسنپ‌پی ثبت شد."
+        val code = spans(body).single { it.kind == MessageSpan.Kind.CODE }
+
+        assertEquals("PAY-14332557-Y4C2P9", body.substring(code.start, code.end))
+        assertEquals("PAY-14332557-Y4C2P9", code.value)
+    }
+
+    @Test
+    fun `a courier tracking number is copyable and not dialable`() {
+        val body = "از ساعت 16:45 تا 19:45 براي توزيع مرسوله: 048920525655110690008221 مراجعه می نماید."
+        val found = spans(body)
+
+        assertTrue("a date-time must not become a number: $found",
+            found.none { it.kind == MessageSpan.Kind.PHONE })
+        val code = found.single { it.kind == MessageSpan.Kind.CODE }
+        assertEquals("048920525655110690008221", body.substring(code.start, code.end))
+    }
+
+    @Test
+    fun `a day-first date with a clock is one date span`() {
+        val span = spans("تاریخ 10-09-1405 16:26 اعلام شد").single { it.kind == MessageSpan.Kind.DATE }
+
+        assertEquals("10-09-1405 16:26", span.value)
+    }
+
+    @Test
+    fun `a day-first date in persian digits is a date`() {
+        val span = spans("تاریخ ۱۴۰۵-۰۹-۱۰").single { it.kind == MessageSpan.Kind.DATE }
+
+        assertEquals("1405-09-10", span.value)
+    }
+
+    @Test
+    fun `ussd codes are their own kind, so they are dialed not called`() {
+        val found = spans("کد دستوری #21*1000* یا *100# را بزنید")
+
+        assertEquals(
+            listOf(MessageSpan.Kind.USSD, MessageSpan.Kind.USSD),
+            found.map { it.kind }
+        )
+        assertEquals(listOf("#21*1000*", "*100#"), found.map { it.value })
+    }
+
+    @Test
+    fun `a link without a scheme is found`() {
+        val span = spans("لینک: l.snpp.link/ewpa3").single { it.kind == MessageSpan.Kind.URL }
+
+        assertEquals("https://l.snpp.link/ewpa3", span.value)
+    }
+
+    @Test
+    fun `a pasted markdown link does not swallow its brackets`() {
+        val found = spans("[l.snpp.link/ewpa3](http://l.snpp.link/ewpa3)")
+
+        assertEquals(listOf("https://l.snpp.link/ewpa3", "http://l.snpp.link/ewpa3"), found.map { it.value })
+    }
+
+    @Test
+    fun `a survey link with a query is found whole`() {
+        val body = "survey.porsline.ir/s/LRI2u51o?waybill=101134199784"
+        val span = spans(body).single { it.kind == MessageSpan.Kind.URL }
+
+        assertEquals("https://$body", span.value)
+    }
+
+    @Test
+    fun `a promo code on its own line is copyable`() {
+        val body = "200 هزارتومن تخفیف از گردونه اسنپ‌شاپ\n\nکد:\n\nbf200acbnzGJLo5\n\nمهلت تا 9آذر"
+        val code = spans(body).single { it.kind == MessageSpan.Kind.CODE }
+
+        assertEquals("bf200acbnzGJLo5", code.value)
+    }
+
+    @Test
+    fun `a promo code glued to its label is copied without the label`() {
+        val body = "کد:bf200acbnzGJLo5"
+        val code = spans(body).single { it.kind == MessageSpan.Kind.CODE }
+
+        assertEquals("bf200acbnzGJLo5", code.value)
+    }
+
+    @Test
+    fun `ordinary words are not codes`() {
+        assertTrue(spans("سلام، خوبی؟ فردا ساعت 5 می‌بینمت.").isEmpty())
+        assertTrue(spans("موجودی: 500000 تومان کسر شد").isEmpty())
+    }
+
+    @Test
+    fun `a card number is copyable rather than dialable`() {
+        val found = spans("شماره کارت 6037 9977 1234 5678")
+
+        assertTrue(found.none { it.kind == MessageSpan.Kind.PHONE })
+        assertEquals("6037997712345678", found.single { it.kind == MessageSpan.Kind.CODE }.value)
+    }
 }
