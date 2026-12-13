@@ -31,8 +31,10 @@ to it (`1.2.0.01` … `1.2.0.05`) have been removed, so there is one file to ins
 [releases page](https://github.com/zodiacc7/ramesh/releases) and in
 [`fastlane/metadata/android/en-US/changelogs/`](fastlane/metadata/android/en-US/changelogs);
 design notes are in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md), the open audit in
-[docs/REVIEW.md](docs/REVIEW.md), and the feature comparison with Textra and Pulse SMS in
-[docs/FEATURES_ANALYSIS.md](docs/FEATURES_ANALYSIS.md).
+[docs/REVIEW.md](docs/REVIEW.md), the feature comparison with Textra and Pulse SMS in
+[docs/FEATURES_ANALYSIS.md](docs/FEATURES_ANALYSIS.md), and the review of
+[SpamBlocker](https://github.com/aj3423/SpamBlocker) - what is worth borrowing and what is not - in
+[docs/SPAMBLOCKER_REVIEW.md](docs/SPAMBLOCKER_REVIEW.md).
 
 ### Highlights
 
@@ -283,8 +285,10 @@ Licensed under the **GNU GPL v3** — see [LICENSE](LICENSE).
 [صفحهٔ ریلیزها](https://github.com/zodiacc7/ramesh/releases) و پوشهٔ
 [`fastlane/metadata/android/fa-IR/changelogs/`](fastlane/metadata/android/fa-IR/changelogs) است؛
 مستندهای طراحی در [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)، بازبینی در
-[docs/REVIEW.md](docs/REVIEW.md) و مقایسهٔ قابلیت‌ها با Textra و Pulse SMS در
-[docs/FEATURES_ANALYSIS.md](docs/FEATURES_ANALYSIS.md) است.
+[docs/REVIEW.md](docs/REVIEW.md)، مقایسهٔ قابلیت‌ها با Textra و Pulse SMS در
+[docs/FEATURES_ANALYSIS.md](docs/FEATURES_ANALYSIS.md) و بررسی
+[SpamBlocker](https://github.com/aj3423/SpamBlocker) — چه چیزی ارزش برداشتن دارد و چه چیزی نه —
+در [docs/SPAMBLOCKER_REVIEW.md](docs/SPAMBLOCKER_REVIEW.md) است.
 
 ### ویژگی‌ها
 
