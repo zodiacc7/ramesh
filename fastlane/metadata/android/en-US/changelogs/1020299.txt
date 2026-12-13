@@ -1,0 +1,2 @@
+• Spam can no longer hide behind invisible characters: zero-width spaces, joiners and bidi marks are stripped before a message is matched against your rules, so a word written as "l-o-a-n" with zero-width spaces between the letters is caught by the same rule as the plain word.
+• The same cleanup makes rules match real Persian messages again: the direction marks an SMS carries for display reasons no longer break a keyword that should have matched.

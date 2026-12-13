@@ -732,4 +732,92 @@ l.snpy.ir/iouvc"""
                 )
             }
     }
+
+    // ---- invisible-character filter evasion ----
+    // The idea is Heimdall's SpamRuleHelper.stripInvisibleChars (Apache-2.0): strip the Unicode
+    // format controls before matching, so a zero-width space inside "loan" is still "loan". The set
+    // is wider here (bidi isolates, soft hyphen, the invisible tag characters), and ZWNJ is
+    // deliberately excluded - see testZwnjStillBecomesASpaceInsteadOfDisappearing.
+
+    private val evasionPattern = "(لغو\\s*(11|۱۱)|تخفیف|وام\\s*فوری)"
+
+    @Test
+    fun invisibleCharactersCannotSmuggleABlockedWordPastTheMatcher() {
+        val evaded = listOf(
+            "مشترک گرامی، تخ\u200Bفیف ویژه شما",             // zero-width space
+            "جهت انصراف ل\u200Dغو ۱۱ را ارسال کنید",           // zero-width joiner
+            "وام\u200F فوری بدون ضامن",                         // right-to-left mark
+            "وام\u2060فوری فقط امروز",                          // word joiner
+            "\uFEFFوام\u00AD فوری برای شما",                    // BOM + soft hyphen
+            "\u202Dوام فوری\u202C",                             // directional override
+            "تخ\u2066فیف\u2069 ویژه",                           // bidi isolates
+            "لغو\u06DD ۱۱ را بفرستید",                          // arabic end of ayah
+        )
+        evaded.forEach { sample ->
+            assertTrue(
+                "Expected evaded variant to match: ${sample.ornaments()}",
+                SmsFilterEngine.testPattern(evasionPattern, isRegex = true, sampleText = sample).isMatch
+            )
+        }
+    }
+
+    @Test
+    fun unicodeTagCharactersDoNotHideTextEither() {
+        // U+E0021 is an invisible tag character: the reader sees "وام فوری", a naive matcher sees
+        // "وام<nothing>فوری" and lets it through.
+        val body = "وام\uDB40\uDC21فوری"
+
+        assertTrue(SmsFilterEngine.testPattern(evasionPattern, true, body).isMatch)
+    }
+
+    @Test
+    fun latinKeywordSurvivesZeroWidthAndSoftHyphenInsertion() {
+        listOf("l\u200Boan", "lo\u00ADan", "\uFEFFloan", "LO\u200Ban")
+            .forEach { body ->
+                assertTrue(
+                    "Expected $body to match the literal rule",
+                    SmsFilterEngine.testPattern("loan", isRegex = false, sampleText = body).isMatch
+                )
+            }
+    }
+
+    @Test
+    fun zwnjStillBecomesASpaceInsteadOfDisappearing() {
+        // The deliberate difference from a plain Cf strip: ZWNJ is Persian orthography, so "می‌رم"
+        // compares as "می رم" - a rule written with a space matches, a glued rule does not. The
+        // trade-off is that ZWNJ remains the one invisible character a spammer can still use, which
+        // is cheaper than rewriting what every built-in preset means.
+        assertTrue(SmsFilterEngine.testPattern("می رم", false, "می\u200Cرم").isMatch)
+        assertFalse(SmsFilterEngine.testPattern("میرم", false, "می\u200Cرم").isMatch)
+        assertFalse(SmsFilterEngine.testPattern(evasionPattern, true, "تخ\u200Cفیف ویژه").isMatch)
+    }
+
+    @Test
+    fun evadedOptOutRequestIsStillSpamEndToEnd() {
+        val result = SmsFilterEngine.evaluateMessage(
+            sender = "+989121234567",
+            body = "مشترک گرامی جهت انصراف ل\u200Dغو ۱۱ را ارسال فرمایید",
+            rules = PredefinedRules.getDefaultRules(),
+            senderPreference = null
+        )
+
+        assertEquals(FilterAction.SPAM, result.action)
+    }
+
+    @Test
+    fun bidiMarksInALegitimateOtpMessageDoNotCreateFalseSpam() {
+        // Persian traffic carries RLM/LRM for real, and stripping them must not disturb the
+        // allowlist: a code from a commercial shortcode still stays NORMAL.
+        val body = "\u200Fکد ورود شما به اپلیکیشن: 918234. تخ\u200Bفیف خرید اول نیز برای شما لحاظ شد."
+
+        val result = SmsFilterEngine.evaluateMessage(
+            sender = "10008899",
+            body = body,
+            rules = PredefinedRules.getDefaultRules(),
+            senderPreference = null
+        )
+
+        assertEquals(FilterAction.NORMAL, result.action)
+        assertTrue("The OTP allowlist should still be what saves this message", result.isAllowlisted)
+    }
 }
