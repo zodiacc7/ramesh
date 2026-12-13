@@ -37,8 +37,8 @@ android {
         applicationId = "com.ramesh.sms"
         minSdk = 26
         targetSdk = 36
-        versionCode = 1020002
-        versionName = "1.2.0.02"
+        versionCode = 1020003
+        versionName = "1.2.0.03"
     }
 
     signingConfigs {

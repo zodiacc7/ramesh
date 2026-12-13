@@ -280,4 +280,54 @@ class MessageLinkScannerTest {
         assertTrue(found.none { it.kind == MessageSpan.Kind.PHONE })
         assertEquals("6037997712345678", found.single { it.kind == MessageSpan.Kind.CODE }.value)
     }
+
+    // Reported on 1.2.0.02: things that were underlined by mistake, or read as phone numbers.
+
+    @Test
+    fun `a reply keyword with a number on it is not a code`() {
+        assertTrue(spans("لغو11").isEmpty())
+    }
+
+    @Test
+    fun `a persian word glued to an amount is not a code`() {
+        assertTrue(spans("مبلغ2563320").isEmpty())
+        assertTrue(spans("30روزه").isEmpty())
+    }
+
+    @Test
+    fun `a transfer amount is neither a code nor a phone number`() {
+        assertTrue(spans("واریز30,000,000").isEmpty())
+        assertTrue(spans("موجودی حساب شما 2,563,320 ریال است").isEmpty())
+    }
+
+    @Test
+    fun `a duration is not a phone number`() {
+        assertTrue(spans("حتما 5 دقیقه فرصت دارید").isEmpty())
+    }
+
+    @Test
+    fun `a plain amount without separators is not a phone number`() {
+        assertTrue(spans("مبلغ 2563320 ریال کسر شد").none { it.kind == MessageSpan.Kind.PHONE })
+    }
+
+    @Test
+    fun `a real mobile number is still dialable`() {
+        val span = spans("لطفا با شماره 09121234567 تماس بگیرید").single { it.kind == MessageSpan.Kind.PHONE }
+
+        assertEquals("09121234567", span.value)
+    }
+
+    @Test
+    fun `a landline with spaces is still dialable`() {
+        val span = spans("تماس: ۰۲۱ ۱۲۳ ۴۵۶۷").single { it.kind == MessageSpan.Kind.PHONE }
+
+        assertEquals("0211234567", span.value)
+    }
+
+    @Test
+    fun `a promo code with an english word is still copyable`() {
+        val code = spans("کد تخفیف: SAVE20 را وارد کنید").single { it.kind == MessageSpan.Kind.CODE }
+
+        assertEquals("SAVE20", code.value)
+    }
 }
