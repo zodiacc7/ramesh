@@ -1,0 +1,2 @@
+• Amounts written with their unit glued on (2,000,000ریال، 100000تومان) are no longer underlined.
+• Short landlines that start with a zero — 0219696 — are recognised as numbers to call.
