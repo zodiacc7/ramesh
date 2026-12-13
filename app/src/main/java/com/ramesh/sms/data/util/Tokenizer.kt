@@ -114,6 +114,10 @@ object Tokenizer {
         val code = core.substring(innerStart, innerEnd)
         val codeStart = wordStart + start + innerStart
 
+        // An amount with its unit glued on is money, whatever it contains: "2,000,000ریال" and
+        // "100000تومان" are not codes, and underlining them was the last false positive.
+        if (isAmountWithUnit(code)) return null
+
         val letters = code.count { it.isLetter() }
         val digits = code.count { it.isDigit() }
 
@@ -139,6 +143,27 @@ object Tokenizer {
         if (offset < 0) return null
         return MessageToken(codeStart + offset, codeStart + offset + found.length, TokenKind.EMBEDDED, found)
     }
+
+    /**
+     * `2,000,000ریال`, `100000تومان`, `۳۰درصد`: a number with a currency or unit word glued to it.
+     *
+     * These are the amounts that were still being underlined. The unit may carry a space
+     * ("100000 تومان"), which is handled here because the token keeps the unit with the number.
+     */
+    private fun isAmountWithUnit(code: String): Boolean {
+        val withoutSeparators = code.filterNot { it.isDigit() || it == ',' || it == '،' || it.isWhitespace() }
+        if (withoutSeparators.isEmpty()) return false
+        // Any letter left over means a unit or a word was glued to the digits. The digits alone are
+        // never a code of their own here unless they are long enough to be a tracking number,
+        // which has no letters at all and is therefore not in this branch.
+        return UNITS.any { withoutSeparators.startsWith(it) } && code.any { it.isDigit() }
+    }
+
+    /** Currency and unit words that turn the digits beside them into an amount. */
+    private val UNITS = listOf(
+        "تومان", "تومن", "ریال", "درصد", "میلیون", "میلیارد", "هزار", "دلار", "یورو",
+        "ریال‌", "تومان‌", "عدد", "عدد‌", "نفر", "روز", "روزه", "ماه", "ساعت", "دقیقه", "ثانیه"
+    )
 
     /**
      * A code starts with an ASCII letter or a digit.

@@ -330,4 +330,41 @@ class MessageLinkScannerTest {
 
         assertEquals("SAVE20", code.value)
     }
+
+    // Reported on 1.2.0.03.
+
+    @Test
+    fun `an amount with its unit glued on is not underlined`() {
+        assertTrue(spans("2,000,000ریال").isEmpty())
+        assertTrue(spans("100000تومان").isEmpty())
+    }
+
+    @Test
+    fun `an amount with a space before its unit is not underlined`() {
+        assertTrue(spans("مبلغ 100000 تومان شد").isEmpty())
+    }
+
+    @Test
+    fun `a seven digit landline starting with zero is dialable`() {
+        val span = spans("شماره: 0219696").single { it.kind == MessageSpan.Kind.PHONE }
+
+        assertEquals("0219696", span.value)
+    }
+
+    @Test
+    fun `a short number without a leading zero is still not dialable`() {
+        assertTrue(spans("تماس 9696").none { it.kind == MessageSpan.Kind.PHONE })
+    }
+
+    @Test
+    fun `a long tracking number is still a code and a mobile number is still a number`() {
+        assertEquals(
+            MessageSpan.Kind.CODE,
+            spans("مرسوله: 048920525655110690008221").single().kind
+        )
+        assertEquals(
+            "09121234567",
+            spans("با 09121234567 تماس بگیرید").single { it.kind == MessageSpan.Kind.PHONE }.value
+        )
+    }
 }

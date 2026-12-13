@@ -220,7 +220,8 @@ object MessageLinkScanner {
      *  * grouped digits (`30,000,000`, `2,563,320`) are an amount;
      *  * a number glued to a Persian letter is a count or a keyword, not a number;
      *  * a number followed by a unit word (تومان، ریال، دقیقه…) is an amount or a duration;
-     *  * a bare digit run of 7+ that is not zero-prefixed is an amount or an id, not a number.
+     *  * a bare digit run of 7+ that is not zero-prefixed is an amount or an id, not a number,
+     *    while a zero-prefixed run of seven (`0219696`) is a landline.
      */
     private fun isDialable(text: String, range: IntRange): Boolean {
         val raw = text.substring(range.first, range.last + 1)
@@ -237,11 +238,13 @@ object MessageLinkScanner {
         // Thousands separators: 30,000,000 and 2,563,320 are amounts.
         if (raw.any { it == ',' } || Regex("""[0-9][,،][0-9]{3}""").containsMatchIn(raw)) return false
         val international = trimmed.startsWith("+") || trimmed.startsWith("00")
-        val mobileOrLandline = trimmed.startsWith("0") && digits >= 8
-        // A real Iranian number is nine to thirteen digits; anything longer without a country code
+        // A leading zero is what makes it a dialable number, and it does not need eight digits: a
+        // Tehran landline such as 0219696 is seven.
+        val mobileOrLandline = trimmed.startsWith("0")
+        // A real Iranian number is seven to thirteen digits; anything longer without a country code
         // is an id (a tracking number, a card number) and belongs to Copy, not to Call.
         if (international) return digits in 8..15
-        return mobileOrLandline && digits in 8..13
+        return mobileOrLandline && digits in 7..13
     }
 
     /** True when [start] sits inside a word: the character before it is a letter. */
