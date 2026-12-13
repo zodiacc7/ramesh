@@ -117,8 +117,11 @@ object Tokenizer {
         val letters = code.count { it.isLetter() }
         val digits = code.count { it.isDigit() }
 
-        // Letters plus a real run of digits: the whole token belongs together, dashes included.
-        if (letters > 0 && digits >= PREFIXED_CODE_DIGITS) {
+        // Letters plus a real run of digits: the whole token belongs together, dashes included -
+        // but only when the token starts like a code. A Persian word with a number glued on it
+        // ("مبلغ2563320", "لغو11") is a word and a count, and a code never starts with a letter of
+        // the sentence's own script.
+        if (letters > 0 && digits >= PREFIXED_CODE_DIGITS && startsLikeCode(code)) {
             return MessageToken(codeStart, codeStart + code.length, TokenKind.COPYABLE, code)
         }
         if (isCodeLike(code)) {
@@ -137,12 +140,31 @@ object Tokenizer {
         return MessageToken(codeStart + offset, codeStart + offset + found.length, TokenKind.EMBEDDED, found)
     }
 
-    /** A standalone piece that could be a code. */
+    /**
+     * A code starts with an ASCII letter or a digit.
+     *
+     * `PAY-14332557-Y4C2P9` and `bf200acbnzGJLo5` do; `مبلغ2563320` does not, and that is the whole
+     * difference between a code and a Persian word with a number glued to it.
+     */
+    private fun startsLikeCode(code: String): Boolean {
+        val first = code.firstOrNull() ?: return false
+        return first in '0'..'9' || first in 'A'..'Z' || first in 'a'..'z'
+    }
+
+    /**
+     * A standalone piece that could be a code.
+     *
+     * The letters in a mixed code are always ASCII: a Persian word with a number glued to it
+     * ("لغو11", "مبلغ2563320", "30روزه") is text from the sentence, not a code, and underlining it
+     * was one of the reported mistakes.
+     */
     private fun isCodeLike(part: String): Boolean {
         if (part.length < MIN_CODE_LENGTH) return false
         if (part.any { !it.isLetterOrDigit() }) return false
         val letters = part.count { it.isLetter() }
         val digits = part.count { it.isDigit() }
+        val hasAsciiLetter = part.any { it in 'a'..'z' || it in 'A'..'Z' }
+        if (letters > 0 && !hasAsciiLetter) return false
         if (digits >= DIGIT_RUN && letters == 0) return true
         if (digits > 0 && letters > 0) return part.length <= MIXED_MAX_LENGTH
         if (digits == 0) {

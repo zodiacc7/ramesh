@@ -83,11 +83,12 @@ object MessageLinkScanner {
      * the maximum so a 16-digit card number, or the 24-digit tracking number a courier sends, does
      * not become dialable - those are copyable tokens instead.
      *
-     * A number must also stand on its own: the seven digits inside `PAY-14332557-Y4C2P9` used to be
-     * offered as a number to call, because nothing stopped a match in the middle of a word.
+     * Length alone is not enough, which is why the reply below is filtered by [isDialable]: an
+     * amount (`واریز30,000,000`), a countdown (`30روزه`) and a marketing tagline (`حتما 5 دقیقه`)
+     * all look like numbers until the words beside them are read.
      */
     private val PHONE = Regex(
-        """(?<![0-9+A-Za-z_\-])\+?[0-9][0-9\s\-()]{5,18}[0-9](?![0-9A-Za-z_\-])"""
+        """(?<![0-9])\+?[0-9][0-9\s\-()]{5,18}[0-9](?![0-9])"""
     )
 
     /**
@@ -155,11 +156,14 @@ object MessageLinkScanner {
         // 4. Numbers to call.
         for (match in PHONE.findAll(searchable)) {
             if (claims(claimed, match.range)) continue
-            if (match.value.count { it.isDigit() } !in 7..15) continue
-            val normalised = normalisePhone(match.value)
-            if (normalised.count { it.isDigit() } !in 7..15) continue
+            if (!isDialable(searchable, match.range)) continue
             spans.add(
-                MessageSpan(match.range.first, match.range.last + 1, MessageSpan.Kind.PHONE, normalised)
+                MessageSpan(
+                    match.range.first,
+                    match.range.last + 1,
+                    MessageSpan.Kind.PHONE,
+                    normalisePhone(match.value)
+                )
             )
             claimed.add(match.range)
         }
@@ -185,9 +189,10 @@ object MessageLinkScanner {
             // EMBEDDED is the code inside a longer word: only the code part is underlined there.
             if (token.kind == TokenKind.PLAIN) continue
             if (claims(claimed, token.start until token.end)) continue
-            if (token.value.length < MIN_CODE_LENGTH) continue
-            // A token that is only digits and longer than a code is a number we already refused to
-            // dial; copying it is still the useful thing to do.
+            // "لغو11" is a word with a count on it, not a code; a code never starts inside a word.
+            if (gluedToLetter(searchable, token.start)) continue
+            // "2563320تومان" is an amount; a number followed by a unit is never a code.
+            if (followedByUnit(searchable, token.end)) continue
             spans.add(MessageSpan(token.start, token.end, MessageSpan.Kind.CODE, token.value))
             claimed.add(token.start until token.end)
         }
@@ -196,11 +201,59 @@ object MessageLinkScanner {
         return spans.sortedBy { it.start }
     }
 
-    /** Codes shorter than this are too easy to hit by accident, and too likely to be a word. */
-    private const val MIN_CODE_LENGTH = 5
-
     /** Longer than this is not a one-time code, whatever the keyword beside it says. */
     private const val MAX_OTP_DIGITS = 8
+
+    /** Words that turn the number before them into an amount rather than a code or a number. */
+    private val MONEY_WORDS = listOf(
+        "تومان", "تومن", "ریال", "درصد", "میلیون", "میلیارد", "هزار", "تخفیف", "کسر", "مانده"
+    )
+
+    /**
+     * Whether a number-shaped match is really something to call.
+     *
+     * All of these are seven or more digits and all of them are copy-pasted out of real messages:
+     * `واریز30,000,000` (an amount), `30روزه` (a count with a Persian suffix on it), `مبلغ2563320`,
+     * `لغو11` (a reply keyword with a number), `حتما 5 دقیقه`. The rules that catch them:
+     *
+     *  * a leading `+`, `00` or `0` with 9+ digits is a real number - nothing else can be;
+     *  * grouped digits (`30,000,000`, `2,563,320`) are an amount;
+     *  * a number glued to a Persian letter is a count or a keyword, not a number;
+     *  * a number followed by a unit word (تومان، ریال، دقیقه…) is an amount or a duration;
+     *  * a bare digit run of 7+ that is not zero-prefixed is an amount or an id, not a number.
+     */
+    private fun isDialable(text: String, range: IntRange): Boolean {
+        val raw = text.substring(range.first, range.last + 1)
+        val digits = raw.count { it.isDigit() }
+        if (digits !in 7..15) return false
+        val trimmed = raw.trim().trimStart('(')
+        // A date that reached this far is a date; the date pass runs before this one, so anything
+        // with two separators and a year is not a number.
+        if (raw.count { it == '/' || it == '-' } >= 2 && Regex("""(?:1[34][0-9]{2}|20[0-9]{2})""").containsMatchIn(raw)) {
+            return false
+        }
+        if (gluedToLetter(text, range.first)) return false
+        if (followedByUnit(text, range.last + 1)) return false
+        // Thousands separators: 30,000,000 and 2,563,320 are amounts.
+        if (raw.any { it == ',' } || Regex("""[0-9][,،][0-9]{3}""").containsMatchIn(raw)) return false
+        val international = trimmed.startsWith("+") || trimmed.startsWith("00")
+        val mobileOrLandline = trimmed.startsWith("0") && digits >= 8
+        // A real Iranian number is nine to thirteen digits; anything longer without a country code
+        // is an id (a tracking number, a card number) and belongs to Copy, not to Call.
+        if (international) return digits in 8..15
+        return mobileOrLandline && digits in 8..13
+    }
+
+    /** True when [start] sits inside a word: the character before it is a letter. */
+    private fun gluedToLetter(text: String, start: Int): Boolean =
+        start > 0 && text[start - 1].isLetter()
+
+    /** True when the text at [from] begins a unit word, with no space: `2563320تومان`. */
+    private fun followedByUnit(text: String, from: Int): Boolean {
+        if (from >= text.length) return false
+        val rest = text.substring(from, minOf(text.length, from + 12))
+        return MONEY_WORDS.any { rest.startsWith(it) }
+    }
 
     private fun claims(claimed: List<IntRange>, range: IntRange): Boolean =
         claimed.any { it.first <= range.last && range.first <= it.last }

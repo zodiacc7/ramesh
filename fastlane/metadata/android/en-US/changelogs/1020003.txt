@@ -1,0 +1,3 @@
+• Fixed: taps on underlined text now always act — previously most of them did nothing.
+• Underlining is stricter: amounts (2563320, 30,000,000), counts (30روزه) and reply keywords (لغو11) are no longer marked.
+• Numbers are only dialable when they are real numbers; amounts and durations are left as text.

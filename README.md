@@ -25,7 +25,7 @@ get through.
 > Ramesh is an independent app published under the `com.ramesh.sms` package id as a free
 > (GPL-3.0) open-source project.
 
-**Current release: 1.1.1 (build 1010199).** The newest build, **1.2.0.02** (build 1020002), is a
+**Current release: 1.1.1 (build 1010199).** The newest build, **1.2.0.03** (build 1020003), is a
 preview of the M9/M10 work (underlined codes, links and numbers) and is published as a pre-release;
 1.0.0 is still there for anyone upgrading from it. Release notes live on the
 [releases page](https://github.com/zodiacc7/ramesh/releases) and in
@@ -132,7 +132,7 @@ Then add the pattern in Filter Studio as a blocklist rule.
 
 1. Download the signed `ramesh-<version>-universal.apk` from
    [GitHub Releases](https://github.com/zodiacc7/ramesh/releases) — **1.1.1** (build 1010199) is the
-   latest release. **1.2.0.02** (build 1020002) is a newer preview, and **1.0.0** (build 1000) is
+   latest release. **1.2.0.03** (build 1020003) is a newer preview, and **1.0.0** (build 1000) is
    still there for anyone upgrading from it.
 2. Install it and open Ramesh.
 3. Grant SMS, contacts and notification permissions.
@@ -279,7 +279,7 @@ Licensed under the **GNU GPL v3** — see [LICENSE](LICENSE).
 
 > رامش برنامه‌ای مستقل با شناسهٔ بستهٔ `com.ramesh.sms` و پروانهٔ آزاد GPL-3.0 است.
 
-**نسخهٔ فعلی: ۱.۱.۱ (بیلد ۱۰۱۰۱۹۹) است.** تازه‌ترین بیلد، **۱.۲.۰.۰۲** (بیلد ۱۰۲۰۰۰۲)، پیش‌نمایش کار M9/M10 است (زیرخط کدها، لینک‌ها و شماره‌ها) و به‌صورت پیش‌انتشار منتشر شده است؛ **۱.۰.۰** هم برای کسانی که از آن ارتقا می‌دهند باقی مانده است. یادداشت نسخه‌ها در
+**نسخهٔ فعلی: ۱.۱.۱ (بیلد ۱۰۱۰۱۹۹) است.** تازه‌ترین بیلد، **۱.۲.۰.۰۳** (بیلد ۱۰۲۰۰۰۳)، پیش‌نمایش کار M9/M10 است (زیرخط کدها، لینک‌ها و شماره‌ها) و به‌صورت پیش‌انتشار منتشر شده است؛ **۱.۰.۰** هم برای کسانی که از آن ارتقا می‌دهند باقی مانده است. یادداشت نسخه‌ها در
 [صفحهٔ ریلیزها](https://github.com/zodiacc7/ramesh/releases) و پوشهٔ
 [`fastlane/metadata/android/fa-IR/changelogs/`](fastlane/metadata/android/fa-IR/changelogs) است؛
 مستندهای طراحی در [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)، بازبینی در
@@ -382,7 +382,7 @@ Licensed under the **GNU GPL v3** — see [LICENSE](LICENSE).
 
 ۱. فایل امضاشدهٔ `ramesh-<version>-universal.apk` را از
    [GitHub Releases](https://github.com/zodiacc7/ramesh/releases) دانلود کنید — **۱.۱.۱** (بیلد ۱۰۱۰۱۹۹)
-   آخرین نسخهٔ منتشرشده است. **۱.۲.۰.۰۲** (بیلد ۱۰۲۰۰۰۲) پیش‌نمایش تازه‌تر است و
+   آخرین نسخهٔ منتشرشده است. **۱.۲.۰.۰۳** (بیلد ۱۰۲۰۰۰۳) پیش‌نمایش تازه‌تر است و
    **۱.۰.۰** (بیلد ۱۰۰۰) هم برای کسانی که از آن ارتقا می‌دهند موجود است.
 ۲. نصب کنید و رامش را باز کنید.
 ۳. دسترسی پیامک، مخاطبین و اعلان را بدهید.
