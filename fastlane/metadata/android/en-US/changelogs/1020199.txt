@@ -1,0 +1,2 @@
+• The message counter now counts what you actually pay for: once a message is split, each part holds 153 GSM-7 characters (67 Unicode ones) instead of 160/70, so long messages no longer look cheaper than they are.
+• Characters that need an escape in GSM-7 — ^ { } [ ] ~ | € \ — are counted as two, and the counter shows the real septet usage instead of the raw character count.
