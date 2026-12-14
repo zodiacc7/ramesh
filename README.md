@@ -9,11 +9,12 @@
 [![Android 8.0+](https://img.shields.io/badge/Android-8.0%2B-3ddc84.svg)](https://developer.android.com/about/versions/oreo)
 
 <!-- agent-index (internal note, deliberately not part of the visible README):
-     docs/SPAMBLOCKER_REVIEW.md, docs/HEIMDALL_REVIEW.md and docs/IDEAS.md are research notes on
-     third-party apps. Keep them out of the README and out of user-facing text - they are for the
-     next agent/developer session, not for readers. Read them before touching the filter engine,
-     the spam pipeline, the segment counter or the send path: they record what was borrowed from
-     SpamBlocker (MIT) and Heimdall (Apache-2.0), what was rejected, and why. -->
+     docs/SPAMBLOCKER_REVIEW.md, docs/HEIMDALL_REVIEW.md, docs/STORE_APPS_REVIEW.md and docs/IDEAS.md
+     are research notes on third-party apps and their stores. Keep them out of the README and out of
+     user-facing text - they are for the next agent/developer session, not for readers. Read them
+     before touching the filter engine, the spam pipeline, the segment counter or the send path:
+     they record what was borrowed from SpamBlocker (MIT) and Heimdall (Apache-2.0), which closed-source
+     store apps only contributed feature ideas, what was rejected, and why. -->
 
 ---
 
