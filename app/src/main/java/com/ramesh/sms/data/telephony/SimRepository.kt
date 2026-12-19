@@ -40,9 +40,12 @@ class SimRepository(private val context: Context) {
             if (!hasPhoneStatePermission()) {
                 null
             } else {
-                subscriptionManager?.activeSubscriptionInfoList
-                    ?.firstOrNull { !it.country.isNullOrBlank() }
-                    ?.country
+                // TelephonyManager rather than the subscription list: it needs the same one
+                // permission, works for every API level this app supports, and already returns the
+                // lowercase ISO code. The SIM's own country field is deprecated at this SDK level.
+                val manager = context.getSystemService(android.telephony.TelephonyManager::class.java)
+                val sim = manager?.simCountryIso?.takeIf { it.isNotBlank() }
+                sim ?: manager?.networkCountryIso?.takeIf { it.isNotBlank() }
             }
         }.getOrNull()
         return com.ramesh.sms.data.util.PhoneNumberKeys.callingCode(iso)

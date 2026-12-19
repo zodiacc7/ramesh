@@ -219,13 +219,12 @@ fun TabEditorDialog(
                     }
                 }
 
-                    SearchField(
-                        query = searchQuery,
-                        onQueryChange = { searchQuery = it },
-                        hint = stringResource(R.string.tab_search_senders),
-                        modifier = Modifier.padding(horizontal = 0.dp)
-                    )
-                }
+                SearchField(
+                    query = searchQuery,
+                    onQueryChange = { searchQuery = it },
+                    hint = stringResource(R.string.tab_search_senders),
+                    modifier = Modifier.fillMaxWidth()
+                )
 
                 Spacer(modifier = Modifier.height(8.dp))
 

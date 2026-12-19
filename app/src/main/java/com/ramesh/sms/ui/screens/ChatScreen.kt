@@ -616,12 +616,6 @@ fun ChatScreen(
                                 focusedBorderColor = Color.Transparent,
                                 unfocusedBorderColor = Color.Transparent
                             ),
-                            contentPadding = PaddingValues(
-                                start = 12.dp,
-                                end = 12.dp,
-                                top = 8.dp,
-                                bottom = 8.dp
-                            ),
                             modifier = Modifier
                                 .weight(1f)
                                 .heightIn(min = 44.dp, max = 140.dp),
