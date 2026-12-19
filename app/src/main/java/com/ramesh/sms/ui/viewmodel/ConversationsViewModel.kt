@@ -88,6 +88,18 @@ data class ConversationsUiState(
     val undoUntil: Long = 0L,
     /** Whether freshly filtered spam is marked as new (Settings toggle). */
     val showNewSpam: Boolean = true,
+    /** Show +98 style country codes, or the national form of the phone's own numbers. */
+    val showCountryCode: Boolean = true,
+    /** Dialling code of the inserted SIM ("98" for Iran); empty when unknown. */
+    val countryDigits: String = "",
+    /** Play the message tone when a message is sent. */
+    val sendSound: Boolean = false,
+    /** Play the message tone when a delivery report arrives. */
+    val deliverySound: Boolean = false,
+    /** Show the contact name under a phone number found inside a message. */
+    val showContactNamesInMessages: Boolean = false,
+    /** Whether the built-in "All" tab is part of the strip. */
+    val showAllTab: Boolean = true,
     /** Changes whenever a delete request came back from the provider empty handed. */
     val deleteFailureTick: Long = 0L
 )
@@ -135,6 +147,11 @@ class ConversationsViewModel(
             showSimBadge = userPreferences.showSimBadge,
             jalaliScope = userPreferences.jalaliScope,
             showNewSpam = userPreferences.showNewSpam,
+            showCountryCode = userPreferences.showCountryCode,
+            sendSound = userPreferences.sendSound,
+            deliverySound = userPreferences.deliverySound,
+            showContactNamesInMessages = userPreferences.showContactNamesInMessages,
+            showAllTab = userPreferences.showAllTab,
             useShamsiInLists = showsJalaliDates(
                 userPreferences.jalaliScope,
                 userPreferences.showShamsiDate
@@ -174,6 +191,7 @@ class ConversationsViewModel(
                 }
                 _uiState.value = current.copy(
                     availableSims = sims,
+                    countryDigits = repository.simRepository.localCountryDigits(),
                     selectedSimFilterSubId = validFilter,
                     filteredThreads = filterThreads(
                         threads = current.threads,
@@ -269,6 +287,11 @@ class ConversationsViewModel(
             showSimBadge = userPreferences.showSimBadge,
             jalaliScope = userPreferences.jalaliScope,
             showNewSpam = userPreferences.showNewSpam,
+            showCountryCode = userPreferences.showCountryCode,
+            sendSound = userPreferences.sendSound,
+            deliverySound = userPreferences.deliverySound,
+            showContactNamesInMessages = userPreferences.showContactNamesInMessages,
+            showAllTab = userPreferences.showAllTab,
             useShamsiInLists = showsJalaliDates(
                 userPreferences.jalaliScope,
                 userPreferences.showShamsiDate
@@ -604,6 +627,31 @@ class ConversationsViewModel(
     fun setShowSimBadgeEnabled(enabled: Boolean) {
         userPreferences.showSimBadge = enabled
         _uiState.value = _uiState.value.copy(showSimBadge = enabled)
+    }
+
+    fun setShowCountryCode(enabled: Boolean) {
+        userPreferences.showCountryCode = enabled
+        _uiState.value = _uiState.value.copy(showCountryCode = enabled)
+    }
+
+    fun setSendSound(enabled: Boolean) {
+        userPreferences.sendSound = enabled
+        _uiState.value = _uiState.value.copy(sendSound = enabled)
+    }
+
+    fun setDeliverySound(enabled: Boolean) {
+        userPreferences.deliverySound = enabled
+        _uiState.value = _uiState.value.copy(deliverySound = enabled)
+    }
+
+    fun setContactNamesInMessagesEnabled(enabled: Boolean) {
+        userPreferences.showContactNamesInMessages = enabled
+        _uiState.value = _uiState.value.copy(showContactNamesInMessages = enabled)
+    }
+
+    fun setShowAllTab(enabled: Boolean) {
+        userPreferences.showAllTab = enabled
+        _uiState.value = _uiState.value.copy(showAllTab = enabled)
     }
 
     fun setJalaliScope(scope: JalaliScope) {

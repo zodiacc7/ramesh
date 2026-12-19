@@ -76,8 +76,8 @@
     <string name="settings_no_spam_contacts_sub">Never mark messages from your contacts as spam</string>
     <string name="settings_filter_studio">Filter Studio</string>
     <string name="settings_filter_studio_sub">Manage allowlist and blocklist rules</string>
-    <string name="settings_language_header">Language</string>
-    <string name="settings_language_sub">System default follows your device language</string>
+    <string name="settings_language_header">Language and numbers</string>
+    <string name="settings_language_sub">System default follows your device language, and how a country code is shown</string>
     <string name="settings_app_language">App language</string>
     <string name="settings_app_language_sub">English or Persian, independent of the system setting</string>
     <string name="settings_storage_header">Storage</string>
@@ -155,4 +155,14 @@
     <string name="settings_search_none">No setting matches \"%1$s\"</string>
     <string name="settings_search_results">%1$d results</string>
     <string name="settings_search_count">%1$d settings</string>
+    <string name="settings_show_country_code">Show country code</string>
+    <string name="settings_show_country_code_sub">Off shows your own numbers the local way (+98912… becomes 0912…). Foreign numbers keep their code.</string>
+    <string name="settings_send_sound">Sound when sending</string>
+    <string name="settings_send_sound_sub">Play the message tone when a message leaves the phone. Silent when the phone is on vibrate or mute.</string>
+    <string name="settings_delivery_sound">Sound on delivery</string>
+    <string name="settings_delivery_sound_sub">Play the message tone when a message is delivered. Needs delivery reports above.</string>
+    <string name="settings_contact_names">Contacts inside messages</string>
+    <string name="settings_contact_names_sub">Show the contact name under a phone number written in a message body. Checked on the phone, in your own contacts only.</string>
+    <string name="settings_show_all_tab">Show the All tab</string>
+    <string name="settings_show_all_tab_sub">Off removes All from the strip; it comes back automatically when no other tab is left.</string>
 </resources>

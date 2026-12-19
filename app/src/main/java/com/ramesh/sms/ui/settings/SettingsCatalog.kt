@@ -154,6 +154,11 @@ object SettingsCatalog {
             listOf("fade", "slide", "pop", "motion", "transition", "انیمیشن", "حرکت", "جابه جایی")
         ),
         SettingEntry(
+            "contact-names", SettingsSection.CHAT, "chat",
+            R.string.settings_contact_names, R.string.settings_contact_names_sub,
+            listOf("name", "phonebook", "address book", "اسم مخاطب", "نام شماره")
+        ),
+        SettingEntry(
             "date-tap", SettingsSection.CHAT, "dates",
             R.string.settings_date_tap, R.string.settings_date_tap_sub,
             listOf("shamsi", "jalali", "gregorian", "لمس تاریخ", "تقویم")
@@ -181,6 +186,11 @@ object SettingsCatalog {
             listOf("avatar", "picture", "عکس مخاطبین")
         ),
         SettingEntry(
+            "show-all-tab", SettingsSection.INBOX, "inbox",
+            R.string.settings_show_all_tab, R.string.settings_show_all_tab_sub,
+            listOf("all tab", "tabs", "تب همه", "حذف تب")
+        ),
+        SettingEntry(
             "swipe-delete", SettingsSection.INBOX, "inbox",
             R.string.settings_swipe_delete, R.string.settings_swipe_delete_sub,
             listOf("gesture", "drag", "remove", "کشیدن", "حذف با سوایپ")
@@ -201,6 +211,16 @@ object SettingsCatalog {
             "delivery", SettingsSection.NOTIFY, "notify",
             R.string.settings_delivery, R.string.settings_delivery_sub,
             listOf("read receipt", "delivered", "ticks", "گزارش تحویل", "دوتریک")
+        ),
+        SettingEntry(
+            "send-sound", SettingsSection.NOTIFY, "notify",
+            R.string.settings_send_sound, R.string.settings_send_sound_sub,
+            listOf("tone", "audio", "silent", "صدای ارسال", "بوق")
+        ),
+        SettingEntry(
+            "delivery-sound", SettingsSection.NOTIFY, "notify",
+            R.string.settings_delivery_sound, R.string.settings_delivery_sound_sub,
+            listOf("tone", "delivered", "report", "صدای تحویل")
         ),
         SettingEntry(
             "lock-screen", SettingsSection.NOTIFY, "notify",
@@ -241,6 +261,11 @@ object SettingsCatalog {
             listOf("persian", "farsi", "english", "زبان", "فارسی")
         ),
         SettingEntry(
+            "show-country-code", SettingsSection.GENERAL, "language",
+            R.string.settings_show_country_code, R.string.settings_show_country_code_sub,
+            listOf("number", "prefix", "+98", "country", "کد کشور", "شماره", "پیش شماره")
+        ),
+        SettingEntry(
             "auto-delete", SettingsSection.GENERAL, "storage",
             R.string.settings_auto_delete, R.string.settings_auto_delete_sub,
             listOf("cleanup", "limit", "حذف خودکار", "پیام قدیمی")
@@ -277,7 +302,7 @@ object SettingsCatalog {
     val blocks: List<SettingsBlock> = listOf(
         SettingsBlock(
             "theme", R.string.settings_theme_header, R.string.settings_theme_sub,
-            listOf("theme-mode", "accent")
+            listOf("theme-mode", "accent", "show-country-code")
         ),
         SettingsBlock(
             "bubbles", R.string.settings_bubbles_header, R.string.settings_bubbles_sub,
@@ -289,7 +314,7 @@ object SettingsCatalog {
         ),
         SettingsBlock(
             "chat", R.string.settings_chat_header, R.string.settings_chat_sub,
-            listOf("show-photos", "date-dividers", "enter-sends", "counter", "sim-badge", "send-delay", "message-animation")
+            listOf("show-photos", "date-dividers", "enter-sends", "counter", "contact-names", "sim-badge", "send-delay", "message-animation")
         ),
         SettingsBlock(
             "dates", R.string.settings_dates_header, R.string.settings_dates_sub,
@@ -297,11 +322,11 @@ object SettingsCatalog {
         ),
         SettingsBlock(
             "inbox", R.string.settings_inbox_header, R.string.settings_inbox_sub,
-            listOf("tabs", "sim-filter", "contact-photos", "swipe-delete")
+            listOf("tabs", "show-all-tab", "sim-filter", "contact-photos", "swipe-delete")
         ),
         SettingsBlock(
             "notify", R.string.settings_notifications_header, R.string.settings_notifications_sub,
-            listOf("delete-action", "copy-codes", "delivery", "lock-screen")
+            listOf("delete-action", "copy-codes", "delivery", "send-sound", "delivery-sound", "lock-screen")
         ),
         SettingsBlock(
             "spam-rules", R.string.settings_spam_rules_header, R.string.settings_spam_rules_sub,

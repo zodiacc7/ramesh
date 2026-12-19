@@ -36,6 +36,9 @@ import androidx.compose.material.icons.filled.CalendarMonth
 import androidx.compose.material.icons.filled.ChatBubbleOutline
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.ContentCopy
+import androidx.compose.material.icons.filled.Dialpad
+import androidx.compose.material.icons.filled.VolumeUp
+import androidx.compose.material.icons.filled.Contacts
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.DeleteOutline
 import androidx.compose.material.icons.filled.FilterAlt
@@ -814,6 +817,51 @@ private fun SettingRow(id: String, s: SettingsScope) {
             subtitle = stringResource(R.string.settings_tabs_sub),
             checked = state.showTabs,
             onCheckedChange = { enabled -> s.vm.setShowTabsEnabled(enabled) },
+            showDivider = true
+        )
+
+        "show-country-code" -> SettingsSwitchRow(
+            icon = Icons.Default.Dialpad,
+            title = stringResource(R.string.settings_show_country_code),
+            subtitle = stringResource(R.string.settings_show_country_code_sub),
+            checked = state.showCountryCode,
+            onCheckedChange = { enabled -> s.vm.setShowCountryCode(enabled) },
+            showDivider = true
+        )
+
+        "send-sound" -> SettingsSwitchRow(
+            icon = Icons.Default.VolumeUp,
+            title = stringResource(R.string.settings_send_sound),
+            subtitle = stringResource(R.string.settings_send_sound_sub),
+            checked = state.sendSound,
+            onCheckedChange = { enabled -> s.vm.setSendSound(enabled) },
+            showDivider = true
+        )
+
+        "delivery-sound" -> SettingsSwitchRow(
+            icon = Icons.Default.VolumeUp,
+            title = stringResource(R.string.settings_delivery_sound),
+            subtitle = stringResource(R.string.settings_delivery_sound_sub),
+            checked = state.deliverySound,
+            onCheckedChange = { enabled -> s.vm.setDeliverySound(enabled) },
+            showDivider = true
+        )
+
+        "contact-names" -> SettingsSwitchRow(
+            icon = Icons.Default.Contacts,
+            title = stringResource(R.string.settings_contact_names),
+            subtitle = stringResource(R.string.settings_contact_names_sub),
+            checked = state.showContactNamesInMessages,
+            onCheckedChange = { enabled -> s.vm.setContactNamesInMessagesEnabled(enabled) },
+            showDivider = true
+        )
+
+        "show-all-tab" -> SettingsSwitchRow(
+            icon = Icons.Default.Tab,
+            title = stringResource(R.string.settings_show_all_tab),
+            subtitle = stringResource(R.string.settings_show_all_tab_sub),
+            checked = state.showAllTab,
+            onCheckedChange = { enabled -> s.vm.setShowAllTab(enabled) },
             showDivider = true
         )
 

@@ -29,6 +29,25 @@ class SimRepository(private val context: Context) {
         }
     }
 
+    /**
+     * Dialling code of the inserted SIM ("98" in Iran), "" when it cannot be read.
+     *
+     * The settings switch that hides country codes only shortens numbers belonging to this country,
+     * so an unknown SIM leaves every number exactly as the sender wrote it.
+     */
+    fun localCountryDigits(): String {
+        val iso = runCatching {
+            if (!hasPhoneStatePermission()) {
+                null
+            } else {
+                subscriptionManager?.activeSubscriptionInfoList
+                    ?.firstOrNull { !it.country.isNullOrBlank() }
+                    ?.country
+            }
+        }.getOrNull()
+        return com.ramesh.sms.data.util.PhoneNumberKeys.callingCode(iso)
+    }
+
     fun hasPhoneStatePermission(): Boolean {
         return ContextCompat.checkSelfPermission(
             context,
