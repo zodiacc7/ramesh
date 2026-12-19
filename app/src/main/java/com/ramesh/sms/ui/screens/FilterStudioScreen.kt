@@ -1070,15 +1070,10 @@ private fun RuleSearchBar(
     trailing: @Composable (() -> Unit)? = null
 ) {
     Column(modifier = Modifier.fillMaxWidth()) {
-        OutlinedTextField(
-            value = query,
-            onValueChange = onQueryChange,
-            singleLine = true,
-            placeholder = { Text(stringResource(R.string.filter_search_rules)) },
-            leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
-            textStyle = LocalTextStyle.current.contentAware(),
-            shape = MaterialTheme.shapes.medium,
-            modifier = Modifier.fillMaxWidth()
+        SearchField(
+            query = query,
+            onQueryChange = onQueryChange,
+            hint = stringResource(R.string.filter_search_rules)
         )
         Row(
             modifier = Modifier
@@ -1868,15 +1863,10 @@ private fun DecisionsTab(
     }
 
     Column(modifier = Modifier.fillMaxSize()) {
-        OutlinedTextField(
-            value = query,
+        SearchField(
+            query = query,
             onValueChange = { query = it },
-            singleLine = true,
-            placeholder = { Text(stringResource(R.string.filter_decisions_search)) },
-            leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 8.dp)
+            hint = stringResource(R.string.filter_decisions_search)
         )
         if (filtered.isEmpty()) {
             Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {

@@ -146,6 +146,7 @@ import com.ramesh.sms.ui.components.ContactProfileDialog
 import com.ramesh.sms.ui.components.ConversationAvatar
 import com.ramesh.sms.ui.components.CustomizationSheet
 import com.ramesh.sms.ui.components.DefaultSmsBanner
+import com.ramesh.sms.ui.components.SearchField
 import com.ramesh.sms.ui.components.SenderTabRow
 import com.ramesh.sms.ui.components.SimBadge
 import com.ramesh.sms.ui.components.SimFilterRow
@@ -412,76 +413,27 @@ fun ConversationsScreen(
                 enter = fadeIn() + expandVertically(),
                 exit = fadeOut() + shrinkVertically()
             ) {
-                Surface(
-                    shape = PillShape,
-                    color = MaterialTheme.colorScheme.surfaceContainerHigh,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 4.dp)
-                ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 12.dp)
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.Search,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.size(20.dp)
-                        )
-                        Spacer(modifier = Modifier.width(4.dp))
-                        OutlinedTextField(
-                            value = state.searchQuery,
-                            onValueChange = { viewModel.onSearchQueryChanged(it) },
-                            placeholder = {
-                                Text(
-                                    stringResource(R.string.inbox_search_hint),
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    color = MaterialTheme.colorScheme.outline
-                                )
-                            },
-                            trailingIcon = {
-                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                    if (state.searchQuery.isNotEmpty()) {
-                                        IconButton(onClick = { viewModel.onSearchQueryChanged("") }) {
-                                            Icon(
-                                                Icons.Default.Close,
-                                                contentDescription = stringResource(R.string.inbox_clear_search),
-                                                modifier = Modifier.size(18.dp)
-                                            )
-                                        }
-                                    }
-                                    // Closes the search and returns to the plain inbox.
-                                    IconButton(
-                                        onClick = {
-                                            viewModel.onSearchQueryChanged("")
-                                            isSearchOpen = false
-                                        }
-                                    ) {
-                                        Icon(
-                                            Icons.AutoMirrored.Filled.ArrowBack,
-                                            contentDescription = stringResource(R.string.inbox_close_search),
-                                            modifier = Modifier.size(18.dp)
-                                        )
-                                    }
+                    SearchField(
+                        query = state.searchQuery,
+                        onQueryChange = { viewModel.onSearchQueryChanged(it) },
+                        hint = stringResource(R.string.inbox_search_hint),
+                        focusRequester = searchFocusRequester,
+                        trailing = {
+                            // Closes the search and returns to the plain inbox.
+                            IconButton(
+                                onClick = {
+                                    viewModel.onSearchQueryChanged("")
+                                    isSearchOpen = false
                                 }
-                            },
-                            singleLine = true,
-                            textStyle = LocalTextStyle.current.contentAware(),
-                            colors = OutlinedTextFieldDefaults.colors(
-                                focusedContainerColor = Color.Transparent,
-                                unfocusedContainerColor = Color.Transparent,
-                                focusedBorderColor = Color.Transparent,
-                                unfocusedBorderColor = Color.Transparent
-                            ),
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .focusRequester(searchFocusRequester)
-                        )
-                    }
-                }
+                            ) {
+                                Icon(
+                                    Icons.AutoMirrored.Filled.ArrowBack,
+                                    contentDescription = stringResource(R.string.inbox_close_search),
+                                    modifier = Modifier.size(18.dp)
+                                )
+                            }
+                        }
+                    )
             }
 
             AnimatedVisibility(
