@@ -345,6 +345,12 @@ fun SettingsScreen(
     val previewFirst = section == SettingsSection.LOOK
     val listState = rememberLazyListState()
 
+    // Computed here rather than inside the list: the LazyListScope builder is not a composable
+    // context, so a remembered value has to be created above the Scaffold.
+    val results = remember(query, inboxState.appLanguage, context) {
+        searchResults(query, context)
+    }
+
     LaunchedEffect(section, focusId, blocks.size) {
         val target = focusId?.let { id -> SettingsCatalog.byId(id)?.block }
         if (target != null) {
@@ -406,9 +412,6 @@ fun SettingsScreen(
                         query = query,
                         onQueryChange = { query = it }
                     )
-                }
-                val results = remember(query, inboxState.appLanguage, context) {
-                    searchResults(query, context)
                 }
                 if (query.isBlank()) {
                     SettingsCatalog.sections.forEach { group ->

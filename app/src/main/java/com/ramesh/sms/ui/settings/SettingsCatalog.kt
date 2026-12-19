@@ -254,7 +254,7 @@ object SettingsCatalog {
         SettingEntry(
             "about", SettingsSection.ABOUT, "about",
             R.string.settings_about_app,
-            listOf("version", "build", "درباره", "نسخه")
+            keywords = listOf("version", "build", "درباره", "نسخه")
         ),
         SettingEntry(
             "crash-log", SettingsSection.ABOUT, "about",
