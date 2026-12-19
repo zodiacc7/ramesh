@@ -116,7 +116,7 @@
     <string name="settings_about_app">دربارهٔ رامش</string>
     <string name="settings_about_version">نسخهٔ %1$s</string>
     <string name="settings_about_body">رامش یک پیام‌رسان SMS سریع و خصوصی با شخصی‌سازی کامل ظاهر، رابط فارسی و انگلیسی، تب‌های فرستنده، فیلتر اسپم و بدون تبلیغات و ردیاب است.</string>
-    <string name="settings_about_source">کد منبع: github.com/zodiacc7/ramesh</string>
+    <string name="settings_about_source">کد منبع</string>
     <string name="settings_about_close">بستن</string>
     <string name="settings_new_spam">نمایش اسپم‌های جدید</string>
     <string name="settings_new_spam_sub">اسپم فیلترشده‌ای که تازه رسیده و باز نشده، هم در صندوق ورودی و هم داخل گفتگو علامت‌گذاری شود</string>
