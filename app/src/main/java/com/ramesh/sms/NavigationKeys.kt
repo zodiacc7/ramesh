@@ -21,6 +21,18 @@ data object FilterStudioNav : NavKey
 @Serializable
 data object SettingsNav : NavKey
 
+/**
+ * One group inside settings.
+ *
+ * The group is carried as a string, not as the enum itself: a saved back stack has to survive a
+ * group being renamed or removed, and an unknown key simply lands back on the settings home.
+ */
+@Serializable
+data class SettingsGroupNav(
+    val group: String,
+    val focus: String? = null
+) : NavKey
+
 @Serializable
 data class ComposeNav(
     val address: String = "",

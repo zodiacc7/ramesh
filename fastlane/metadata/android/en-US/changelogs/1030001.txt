@@ -1,0 +1,3 @@
+• Settings are now grouped into seven sections, each opening its own screen: Look, Conversation, Inbox, Notifications, Spam and filters, General, and About and tools.
+• A search box at the top of settings finds a setting by name, in Persian or English, and opens the section with the row in view.
+• Some settings moved where they belong: swipe to delete is now under Inbox, the spam auto-delete days under Spam, and the test notification under About and tools.

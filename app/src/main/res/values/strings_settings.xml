@@ -126,4 +126,33 @@
     <string name="settings_days_count">%1$d days</string>
     <string name="settings_crash_log">Share the last crash log</string>
     <string name="settings_crash_log_sub">The app closed unexpectedly last time. Tap to send the report.</string>
+
+    <!-- Settings groups and search (the home screen splits the old single list) -->
+    <string name="settings_group_look">Look</string>
+    <string name="settings_group_look_sub">Theme, colours, bubbles and background</string>
+    <string name="settings_group_chat">Conversation</string>
+    <string name="settings_group_chat_sub">Behaviour inside a chat, dates and sending</string>
+    <string name="settings_group_inbox">Inbox</string>
+    <string name="settings_group_inbox_sub">Tabs, SIM filter and the conversation list</string>
+    <string name="settings_group_notify">Notifications</string>
+    <string name="settings_group_notify_sub">Notification actions and lock-screen privacy</string>
+    <string name="settings_group_spam">Spam and filters</string>
+    <string name="settings_group_spam_sub">Filter Studio, trusted senders and how long spam stays</string>
+    <string name="settings_group_general">General</string>
+    <string name="settings_group_general_sub">Language and message storage</string>
+    <string name="settings_group_about">About and tools</string>
+    <string name="settings_group_about_sub">Version, crash report and a test notification</string>
+    <string name="settings_dates_header">Dates and calendar</string>
+    <string name="settings_dates_sub">How a date is shown and switched</string>
+    <string name="settings_spam_rules_header">Filtering</string>
+    <string name="settings_spam_rules_sub">The rules decide what counts as spam</string>
+    <string name="settings_spam_keep_header">Keeping spam</string>
+    <string name="settings_spam_keep_sub">How long filtered messages stay on the phone</string>
+    <string name="settings_tools_header">Tools</string>
+    <string name="settings_tools_sub">Check what you just changed</string>
+    <string name="settings_search_hint">Search settings</string>
+    <string name="settings_search_clear">Clear the search</string>
+    <string name="settings_search_none">No setting matches \"%1$s\"</string>
+    <string name="settings_search_results">%1$d results</string>
+    <string name="settings_search_count">%1$d settings</string>
 </resources>
