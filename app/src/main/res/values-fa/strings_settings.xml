@@ -126,4 +126,33 @@
     <string name="settings_days_count">%1$d روز</string>
     <string name="settings_crash_log">ارسال گزارش آخرین کرش</string>
     <string name="settings_crash_log_sub">دفعهٔ قبل برنامه غیرمنتظره بسته شد. برای ارسال گزارش بزنید.</string>
+
+    <!-- Settings groups and search (the home screen splits the old single list) -->
+    <string name="settings_group_look">ظاهر</string>
+    <string name="settings_group_look_sub">تم، رنگ، حباب و پس‌زمینه</string>
+    <string name="settings_group_chat">گفتگو</string>
+    <string name="settings_group_chat_sub">رفتار داخل گفتگو، تاریخ و ارسال</string>
+    <string name="settings_group_inbox">صندوق ورودی</string>
+    <string name="settings_group_inbox_sub">تب‌ها، فیلتر سیم و لیست گفتگوها</string>
+    <string name="settings_group_notify">اعلان‌ها</string>
+    <string name="settings_group_notify_sub">دکمه‌های اعلان و حریم صفحهٔ قفل</string>
+    <string name="settings_group_spam">اسپم و فیلتر</string>
+    <string name="settings_group_spam_sub">استودیو فیلتر، مخاطبین مطمئن و مدت ماندن اسپم</string>
+    <string name="settings_group_general">عمومی</string>
+    <string name="settings_group_general_sub">زبان و نگهداری پیام‌ها</string>
+    <string name="settings_group_about">درباره و ابزار</string>
+    <string name="settings_group_about_sub">نسخه، گزارش کرش و اعلان آزمایشی</string>
+    <string name="settings_dates_header">تاریخ و تقویم</string>
+    <string name="settings_dates_sub">تاریخ چطور نشان داده و عوض می‌شود</string>
+    <string name="settings_spam_rules_header">فیلتر کردن</string>
+    <string name="settings_spam_rules_sub">قانون‌ها تصمیم می‌گیرند چه چیزی اسپم است</string>
+    <string name="settings_spam_keep_header">ماندن اسپم</string>
+    <string name="settings_spam_keep_sub">پیام‌های فیلترشده چقدر روی گوشی می‌مانند</string>
+    <string name="settings_tools_header">ابزار</string>
+    <string name="settings_tools_sub">نتیجهٔ تغییرات را همین‌جا امتحان کنید</string>
+    <string name="settings_search_hint">جستجو در تنظیمات</string>
+    <string name="settings_search_clear">پاک کردن جستجو</string>
+    <string name="settings_search_none">هیچ تنظیمی با «%1$s» پیدا نشد</string>
+    <string name="settings_search_results">%1$d نتیجه</string>
+    <string name="settings_search_count">%1$d تنظیم</string>
 </resources>

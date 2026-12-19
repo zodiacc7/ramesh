@@ -20,6 +20,7 @@ import com.ramesh.sms.ui.screens.ChatScreen
 import com.ramesh.sms.ui.screens.ComposeScreen
 import com.ramesh.sms.ui.screens.ConversationsScreen
 import com.ramesh.sms.ui.screens.FilterStudioScreen
+import com.ramesh.sms.ui.settings.SettingsSection
 import com.ramesh.sms.ui.screens.SettingsScreen
 import com.ramesh.sms.ui.util.applicationViewModel
 import com.ramesh.sms.ui.viewmodel.ConversationsViewModel
@@ -118,8 +119,33 @@ fun MainNavigation(
                     onBackClick = { if (backStack.size > 1) backStack.removeLastOrNull() },
                     onOpenFilterStudio = { backStack.add(FilterStudioNav) },
                     inboxViewModel = conversationsViewModel,
+                    onOpenSection = { group, focus ->
+                        backStack.add(SettingsGroupNav(group.key, focus))
+                    },
                     modifier = Modifier.fillMaxSize()
                 )
+            }
+            entry<SettingsGroupNav> { nav ->
+                // An unknown key lands on the settings home instead of an empty screen.
+                val group = SettingsSection.fromKey(nav.group)
+                if (group == null) {
+                    SettingsScreen(
+                        onBackClick = { if (backStack.size > 1) backStack.removeLastOrNull() },
+                        onOpenFilterStudio = { backStack.add(FilterStudioNav) },
+                        inboxViewModel = conversationsViewModel,
+                        onOpenSection = { next, focus -> backStack.add(SettingsGroupNav(next.key, focus)) },
+                        modifier = Modifier.fillMaxSize()
+                    )
+                } else {
+                    SettingsScreen(
+                        onBackClick = { if (backStack.size > 1) backStack.removeLastOrNull() },
+                        onOpenFilterStudio = { backStack.add(FilterStudioNav) },
+                        inboxViewModel = conversationsViewModel,
+                        section = group,
+                        focusId = nav.focus,
+                        modifier = Modifier.fillMaxSize()
+                    )
+                }
             }
             entry<FilterStudioNav> {
                 FilterStudioScreen(
