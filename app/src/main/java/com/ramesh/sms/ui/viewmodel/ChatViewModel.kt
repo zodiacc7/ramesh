@@ -31,6 +31,8 @@ import com.ramesh.sms.data.util.AppPreferences
 import com.ramesh.sms.data.util.showsJalaliDates
 import com.ramesh.sms.data.util.UserPreferences
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -74,6 +76,14 @@ data class ChatUiState(
     val showNewSpam: Boolean = true
 )
 
+/**
+ * Runs the work a deletion still needs after the conversation screen is gone.
+ *
+ * A process-wide scope is deliberate: the undo window is 20 seconds, and nothing in the app may
+ * lose a delete the user already confirmed by navigating away.
+ */
+private val deleteScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+
 class ChatViewModel(
     application: Application,
     private val initialThreadId: Long,
@@ -90,6 +100,13 @@ class ChatViewModel(
         private set
     var isDeletingSelection by mutableStateOf(false)
         private set
+    /**
+     * Pending provider deletions, keyed by message id.
+     *
+     * These jobs do NOT run in [viewModelScope]: this ViewModel is scoped to the chat entry on the
+     * back stack, so leaving the screen - which is what pressing back a second after a delete does -
+     * cancelled the timer and the message reappeared on the next load. [deleteScope] outlives it.
+     */
     private val pendingMessageDeletes = mutableMapOf<Long, Job>()
     private var messagesJob: Job? = null
     private var olderJob: Job? = null
@@ -515,16 +532,21 @@ class ChatViewModel(
             undoUntil = System.currentTimeMillis() + UNDO_DELETE_WINDOW_MILLIS
         )
         pendingMessageDeletes.remove(messageId)?.cancel()
-        pendingMessageDeletes[messageId] = viewModelScope.launch {
+        pendingMessageDeletes[messageId] = deleteScope.launch {
             delay(UNDO_DELETE_WINDOW_MILLIS)
             pendingMessageDeletes.remove(messageId)
-            _uiState.value = _uiState.value.copy(
-                pendingDeleteIds = _uiState.value.pendingDeleteIds - messageId
-            )
-            if (repository.deleteMessage(messageId)) {
-                val updated = _uiState.value.messages.filter { it.id != messageId }
-                _uiState.value = _uiState.value.copy(messages = updated)
-            }
+            commitDelete(messageId)
+        }
+    }
+
+    /** Removes one message for real and drops it from the list if the screen is still alive. */
+    private suspend fun commitDelete(messageId: Long) {
+        _uiState.value = _uiState.value.copy(
+            pendingDeleteIds = _uiState.value.pendingDeleteIds - messageId
+        )
+        if (repository.deleteMessage(messageId)) {
+            val updated = _uiState.value.messages.filter { it.id != messageId }
+            _uiState.value = _uiState.value.copy(messages = updated)
         }
     }
 
@@ -725,6 +747,14 @@ class ChatViewModel(
     }
 
     override fun onCleared() {
+        // Leaving the conversation is not a change of mind. The undo button lives on this screen, so
+        // anything still waiting out its undo window is deleted now - otherwise a back press a
+        // second after a delete brought the message straight back.
+        val waiting = pendingMessageDeletes.keys.toList()
+        waiting.forEach { id -> pendingMessageDeletes.remove(id)?.cancel() }
+        if (waiting.isNotEmpty()) {
+            deleteScope.launch { waiting.forEach { commitDelete(it) } }
+        }
         observerDebounceJob?.cancel()
         val observer = smsContentObserver
         if (observer != null) {
