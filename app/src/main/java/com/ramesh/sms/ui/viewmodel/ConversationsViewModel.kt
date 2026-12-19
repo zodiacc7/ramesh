@@ -651,7 +651,26 @@ class ConversationsViewModel(
 
     fun setShowAllTab(enabled: Boolean) {
         userPreferences.showAllTab = enabled
-        _uiState.value = _uiState.value.copy(showAllTab = enabled)
+        val current = _uiState.value
+        // With no All chip, nothing would be highlighted: move the selection onto the first tab.
+        // When there are no tabs at all the list still shows every conversation, and the strip
+        // offers "+ New tab", which is the state the user asked for.
+        val selection = if (!enabled && current.selectedTabId == null) {
+            current.tabs.firstOrNull()?.id
+        } else {
+            current.selectedTabId
+        }
+        _uiState.value = current.copy(
+            showAllTab = enabled,
+            selectedTabId = selection,
+            filteredThreads = filterThreads(
+                threads = current.threads,
+                query = current.searchQuery.trim(),
+                selectedTabId = selection,
+                tabs = current.tabs,
+                selectedSimFilterSubId = current.selectedSimFilterSubId
+            )
+        )
     }
 
     fun setJalaliScope(scope: JalaliScope) {
@@ -806,6 +825,36 @@ class ConversationsViewModel(
             loadThreads(silent = true, force = true)
             onComplete()
         }
+    }
+
+    /**
+     * Marks the conversations one tab shows as read.
+     *
+     * The tab menu needs what the top bar used to do, but scoped: with several tabs, clearing the
+     * unread state of the entire inbox from one of them was wrong. [tab] null means the All view.
+     */
+    fun markTabRead(tab: SenderTab?, onComplete: () -> Unit = {}) {
+        viewModelScope.launch {
+            val targets = _uiState.value.threads.filter { thread ->
+                tab == null || threadMatchesTab(thread, tab)
+            }
+            targets.forEach { repository.markThreadRead(it.threadId) }
+            repository.markAllNewSpamSeen()
+            loadThreads(silent = true, force = true)
+            onComplete()
+        }
+    }
+
+    /**
+     * Deletes every conversation the tab currently shows.
+     *
+     * Each one goes through [requestDeleteConversation], so the shared 20-second undo window covers
+     * the batch: the whole tab comes back from the undo button, not one conversation at a time.
+     */
+    fun deleteAllInTab(tab: SenderTab): Int {
+        val targets = _uiState.value.threads.filter { threadMatchesTab(it, tab) }.map { it.threadId }
+        targets.forEach { requestDeleteConversation(it) }
+        return targets.size
     }
 
     fun loadTabs() {

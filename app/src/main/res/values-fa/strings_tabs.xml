@@ -33,4 +33,8 @@
     <string name="tab_builtin_contacts">مخاطبین</string>
     <string name="tab_builtin_other">سایر</string>
     <string name="tab_builtin_spam">اسپم</string>
+    <string name="tab_delete_all">حذف همه</string>
+    <string name="tab_delete_all_again">دوباره بزن تا همهٔ گفتگوهای این تب حذف شود</string>
+    <string name="tab_delete_all_toast">%1$d گفتگو حذف می‌شود - تا ۲۰ ثانیه می‌توانی برگردانی</string>
+    <string name="tab_hide_all">مخفی‌کردن تب همه</string>
 </resources>

@@ -131,6 +131,7 @@ import com.ramesh.sms.data.model.ConversationThread
 import com.ramesh.sms.data.model.SearchMessageResult
 import com.ramesh.sms.data.model.SenderTab
 import com.ramesh.sms.data.util.AppLanguage
+import com.ramesh.sms.data.util.threadMatchesTab
 import com.ramesh.sms.receiver.SmsReceiver
 import com.ramesh.sms.theme.AppearanceStore
 import com.ramesh.sms.theme.PillShape
@@ -147,11 +148,11 @@ import com.ramesh.sms.ui.components.ConversationAvatar
 import com.ramesh.sms.ui.components.CustomizationSheet
 import com.ramesh.sms.ui.components.DefaultSmsBanner
 import com.ramesh.sms.ui.components.SearchField
+import com.ramesh.sms.ui.components.ALL_TAB_ID
 import com.ramesh.sms.ui.components.SenderTabRow
 import com.ramesh.sms.ui.components.SimBadge
 import com.ramesh.sms.ui.components.SimFilterRow
 import com.ramesh.sms.ui.components.TabEditorDialog
-import com.ramesh.sms.ui.components.TabOptionsSheet
 import com.ramesh.sms.ui.components.UndoIconButton
 import com.ramesh.sms.ui.components.rememberUndoAvailable
 import com.ramesh.sms.ui.util.SmsDateFormats
@@ -250,7 +251,8 @@ fun ConversationsScreen(
     var tabDeleteArmed by remember { mutableStateOf(false) }
     // null = editor closed, NEW_TAB_ID = creating a tab, otherwise the id of the tab being edited.
     var tabEditorId by remember { mutableStateOf<Long?>(null) }
-    var tabForOptionsMenu by remember { mutableStateOf<SenderTab?>(null) }
+    /** Which tab is waiting for the second "delete all" tap; cleared when the menu closes. */
+    var deleteAllArmedTabId by remember { mutableStateOf<Long?>(null) }
     var showAddToTabDialog by remember { mutableStateOf(false) }
     var activeProfileDialogInfo by remember { mutableStateOf<ProfileDialogData?>(null) }
     var showCustomizationSheet by remember { mutableStateOf(false) }
@@ -450,8 +452,148 @@ fun ConversationsScreen(
                     allTabIndex = state.allTabIndex,
                     onSelectTab = { viewModel.selectTab(it) },
                     onCreateTabClick = { tabEditorId = NEW_TAB_ID },
-                    onTabOptionsClick = { tabForOptionsMenu = it },
                     onReorderTabs = { viewModel.reorderTabs(it) },
+                    showAllTab = state.showAllTab,
+                    // Both flags belong to the "arm then confirm" taps; the pull-down has to hand
+                    // them back, or the next tab opened would already show the red wording.
+                    onTabMenuDismissed = {
+                        tabDeleteArmed = false
+                        deleteAllArmedTabId = null
+                    },
+                    tabMenu = { tab, closeMenu ->
+                        val isAll = tab.id == ALL_TAB_ID
+                        if (!isAll) {
+                            DropdownMenuItem(
+                                text = { Text(stringResource(R.string.tab_row_edit)) },
+                                leadingIcon = { Icon(Icons.Default.Edit, contentDescription = null) },
+                                onClick = {
+                                    closeMenu()
+                                    tabEditorId = tab.id
+                                }
+                            )
+                        }
+                        DropdownMenuItem(
+                            text = { Text(stringResource(R.string.inbox_mark_all_read)) },
+                            leadingIcon = { Icon(Icons.Default.MarkChatRead, contentDescription = null) },
+                            onClick = {
+                                closeMenu()
+                                // Spam is stored read, so its badge counts new spam instead; a tab
+                                // whose only unread thing is spam still has something to clear.
+                                val hasUnread = state.threads.any {
+                                    (it.unreadCount > 0 || it.newSpamCount > 0) &&
+                                        (isAll || threadMatchesTab(it, tab))
+                                }
+                                if (hasUnread) {
+                                    viewModel.markTabRead(if (isAll) null else tab) {
+                                        Toast.makeText(
+                                            context,
+                                            context.getString(R.string.inbox_all_marked_read),
+                                            Toast.LENGTH_SHORT
+                                        ).show()
+                                    }
+                                } else {
+                                    Toast.makeText(
+                                        context,
+                                        context.getString(R.string.inbox_all_already_read),
+                                        Toast.LENGTH_SHORT
+                                    ).show()
+                                }
+                            }
+                        )
+                        if (tab.spamOnly) {
+                            // Two taps, no dialog: the shared undo window is the real safety net.
+                            val armed = deleteAllArmedTabId == tab.id
+                            DropdownMenuItem(
+                                text = {
+                                    Text(
+                                        stringResource(
+                                            if (armed) R.string.tab_delete_all_again else R.string.tab_delete_all
+                                        )
+                                    )
+                                },
+                                leadingIcon = {
+                                    Icon(
+                                        if (armed) Icons.Default.Delete else Icons.Default.DeleteOutline,
+                                        contentDescription = null,
+                                        tint = MaterialTheme.colorScheme.error
+                                    )
+                                },
+                                onClick = {
+                                    if (!armed) {
+                                        deleteAllArmedTabId = tab.id
+                                    } else {
+                                        val removed = viewModel.deleteAllInTab(tab)
+                                        deleteAllArmedTabId = null
+                                        closeMenu()
+                                        Toast.makeText(
+                                            context,
+                                            context.getString(R.string.tab_delete_all_toast, removed),
+                                            Toast.LENGTH_LONG
+                                        ).show()
+                                    }
+                                }
+                            )
+                        }
+                        DropdownMenuItem(
+                            text = { Text(stringResource(R.string.inbox_customize)) },
+                            leadingIcon = { Icon(Icons.Default.Tune, contentDescription = null) },
+                            onClick = {
+                                closeMenu()
+                                showCustomizationSheet = true
+                            }
+                        )
+                        if (isDebuggable) {
+                            DropdownMenuItem(
+                                text = { Text(stringResource(R.string.inbox_test_lab)) },
+                                leadingIcon = { Icon(Icons.Default.BugReport, contentDescription = null) },
+                                onClick = {
+                                    closeMenu()
+                                    onNavigateToTestLab()
+                                }
+                            )
+                        }
+                        if (isAll) {
+                            DropdownMenuItem(
+                                text = { Text(stringResource(R.string.tab_hide_all)) },
+                                leadingIcon = { Icon(Icons.Default.VisibilityOff, contentDescription = null) },
+                                onClick = {
+                                    closeMenu()
+                                    viewModel.setShowAllTab(false)
+                                }
+                            )
+                        } else {
+                            DropdownMenuItem(
+                                text = {
+                                    Text(
+                                        stringResource(
+                                            if (tabDeleteArmed) R.string.comp_delete_again else R.string.tab_row_delete
+                                        )
+                                    )
+                                },
+                                leadingIcon = {
+                                    Icon(
+                                        if (tabDeleteArmed) Icons.Default.Delete else Icons.Default.DeleteOutline,
+                                        contentDescription = null,
+                                        tint = MaterialTheme.colorScheme.error
+                                    )
+                                },
+                                onClick = {
+                                    if (!tabDeleteArmed) {
+                                        tabDeleteArmed = true
+                                    } else {
+                                        closeMenu()
+                                        viewModel.deleteTab(tab.id)
+                                        Toast.makeText(
+                                            context,
+                                            context.getString(R.string.inbox_tab_deleted, tab.name),
+                                            Toast.LENGTH_SHORT
+                                        ).show()
+                                        tabDeleteArmed = false
+                                    }
+                                }
+                            )
+                        }
+                    },
                     modifier = Modifier.fillMaxWidth()
                 )
             }
@@ -809,9 +951,6 @@ fun ConversationsScreen(
     LaunchedEffect(isSelectionMode) {
         if (!isSelectionMode) selectionDeleteArmed = false
     }
-    LaunchedEffect(tabForOptionsMenu) {
-        if (tabForOptionsMenu == null) tabDeleteArmed = false
-    }
     threadOptions?.let { thread ->
         val optionsTitle = senderDisplayName(thread.contactName, thread.address)
         AlertDialog(
@@ -903,31 +1042,6 @@ fun ConversationsScreen(
         }
     }
 
-    tabForOptionsMenu?.let { tab ->
-        TabOptionsSheet(
-            tab = tab,
-            onDismiss = { tabForOptionsMenu = null },
-            onEdit = {
-                tabEditorId = tab.id
-                tabForOptionsMenu = null
-            },
-            deleteArmed = tabDeleteArmed,
-            onDelete = {
-                if (tabDeleteArmed) {
-                    viewModel.deleteTab(tab.id)
-                    Toast.makeText(
-                        context,
-                        context.getString(R.string.inbox_tab_deleted, tab.name),
-                        Toast.LENGTH_SHORT
-                    ).show()
-                    tabDeleteArmed = false
-                    tabForOptionsMenu = null
-                } else {
-                    tabDeleteArmed = true
-                }
-            }
-        )
-    }
 
     if (showAddToTabDialog) {
         AddToTabDialog(
@@ -1137,73 +1251,12 @@ private fun ConversationsTopBar(
                     shape = CircleShape,
                     color = MaterialTheme.colorScheme.surfaceContainerHigh
                 ) {
-                    IconButton(onClick = onNavigateToFilterStudio) {
+                    IconButton(onClick = onOpenSettings) {
                         Icon(
-                            imageVector = Icons.Default.FilterAlt,
-                            contentDescription = stringResource(R.string.inbox_filter_studio),
+                            imageVector = Icons.Default.Settings,
+                            contentDescription = stringResource(R.string.inbox_settings),
                             tint = MaterialTheme.colorScheme.primary
                         )
-                    }
-                }
-
-                // Keep the top bar tidy: everything else lives in an overflow menu.
-                var showOverflowMenu by remember { mutableStateOf(false) }
-                Box(modifier = Modifier.padding(start = 2.dp, end = 4.dp)) {
-                    IconButton(onClick = { showOverflowMenu = true }) {
-                        Icon(
-                            imageVector = Icons.Default.MoreVert,
-                            contentDescription = stringResource(R.string.inbox_more_options),
-                            tint = MaterialTheme.colorScheme.primary
-                        )
-                    }
-                    DropdownMenu(
-                        expanded = showOverflowMenu,
-                        onDismissRequest = { showOverflowMenu = false }
-                    ) {
-                        DropdownMenuItem(
-                            text = { Text(stringResource(R.string.inbox_customize)) },
-                            leadingIcon = {
-                                Icon(Icons.Default.Tune, contentDescription = null)
-                            },
-                            onClick = {
-                                showOverflowMenu = false
-                                onOpenCustomization()
-                            }
-                        )
-                        DropdownMenuItem(
-                            text = { Text(stringResource(R.string.inbox_settings)) },
-                            leadingIcon = {
-                                Icon(Icons.Default.Settings, contentDescription = null)
-                            },
-                            onClick = {
-                                showOverflowMenu = false
-                                onOpenSettings()
-                            }
-                        )
-                        if (threads.isNotEmpty()) {
-                            DropdownMenuItem(
-                                text = { Text(stringResource(R.string.inbox_mark_all_read)) },
-                                leadingIcon = {
-                                    Icon(Icons.Default.MarkChatRead, contentDescription = null)
-                                },
-                                onClick = {
-                                    showOverflowMenu = false
-                                    onMarkAllRead()
-                                }
-                            )
-                        }
-                        if (isDebuggable) {
-                            DropdownMenuItem(
-                                text = { Text(stringResource(R.string.inbox_test_lab)) },
-                                leadingIcon = {
-                                    Icon(Icons.Default.BugReport, contentDescription = null)
-                                },
-                                onClick = {
-                                    showOverflowMenu = false
-                                    onNavigateToTestLab()
-                                }
-                            )
-                        }
                     }
                 }
             },
