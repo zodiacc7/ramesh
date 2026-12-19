@@ -26,6 +26,9 @@ import kotlinx.coroutines.withContext
 class RameshDatabaseHelper private constructor(context: Context) :
     SQLiteOpenHelper(context.applicationContext, DATABASE_NAME, null, DATABASE_VERSION) {
 
+    // Kept so a row that is *named* something can be written in the language the phone is in.
+    private val appContext = context.applicationContext
+
     private val _rulesChanged = MutableStateFlow(System.currentTimeMillis())
     val rulesChanged: Flow<Long> = _rulesChanged.asStateFlow()
 
@@ -158,6 +161,7 @@ class RameshDatabaseHelper private constructor(context: Context) :
         }
         if (predefinedRulesSeeded) return
         seedPredefinedRules(db)
+        seedDefaultGroup(db)
         predefinedRulesSeeded = true
     }
 
@@ -1219,7 +1223,15 @@ class RameshDatabaseHelper private constructor(context: Context) :
                             name = name,
                             sortOrder = sortOrder,
                             createdAt = createdAt,
-                            senderAddresses = membersMap[id] ?: emptySet(),
+                            // A member row is either a sender or a group keyword; the two share the
+                            // table so a tab that mixes both still needs no schema change.
+                            senderAddresses = (membersMap[id] ?: emptySet())
+                                .filterNot { it.startsWith(TAB_KEYWORD_PREFIX) }
+                                .toSet(),
+                            keywords = (membersMap[id] ?: emptySet())
+                                .filter { it.startsWith(TAB_KEYWORD_PREFIX) }
+                                .map { it.removePrefix(TAB_KEYWORD_PREFIX) }
+                                .toSet(),
                             filterMask = mask
                         )
                     )
@@ -1414,13 +1426,51 @@ class RameshDatabaseHelper private constructor(context: Context) :
             val db = writableDatabase
             db.beginTransaction()
             try {
-                db.delete("sender_tab_members", "tab_id = ?", arrayOf(tabId.toString()))
+                // Only the sender rows: the keyword rows of a rule group are saved separately, and a
+                // tab editor that knows nothing about them must not be able to clear them.
+                db.execSQL(
+                    "DELETE FROM sender_tab_members WHERE tab_id = ? AND address NOT LIKE ?",
+                    arrayOf(tabId.toString(), TAB_KEYWORD_PREFIX + "%")
+                )
                 for (addr in canonicals) {
                     val cv = ContentValues().apply {
                         put("tab_id", tabId)
                         put("address", addr)
                     }
                     db.insertWithOnConflict("sender_tab_members", null, cv, SQLiteDatabase.CONFLICT_IGNORE)
+                }
+                db.setTransactionSuccessful()
+            } finally {
+                db.endTransaction()
+            }
+            _tabsChanged.value = System.currentTimeMillis()
+            true
+        }
+
+    /**
+     * Replaces the rule keywords of one tab.
+     *
+     * Only the keyword rows are touched, so saving a group never drops the senders that were added
+     * to it by hand.
+     */
+    suspend fun setTabKeywords(tabId: Long, keywords: Collection<String>): Boolean =
+        withContext(Dispatchers.IO) {
+            val cleaned = keywords.map { it.trim() }.filter { it.isNotBlank() }.distinct()
+            val db = writableDatabase
+            db.beginTransaction()
+            try {
+                db.execSQL(
+                    "DELETE FROM sender_tab_members WHERE tab_id = ? AND address LIKE ?",
+                    arrayOf(tabId.toString(), TAB_KEYWORD_PREFIX + "%")
+                )
+                for (keyword in cleaned) {
+                    val cv = ContentValues().apply {
+                        put("tab_id", tabId)
+                        put("address", TAB_KEYWORD_PREFIX + keyword)
+                    }
+                    db.insertWithOnConflict(
+                        "sender_tab_members", null, cv, SQLiteDatabase.CONFLICT_IGNORE
+                    )
                 }
                 db.setTransactionSuccessful()
             } finally {
@@ -1467,6 +1517,49 @@ class RameshDatabaseHelper private constructor(context: Context) :
             db.endTransaction()
         }
         _tabsChanged.value = System.currentTimeMillis()
+    }
+
+    /**
+     * The Bank group, there from the first run.
+     *
+     * It is a normal rule group, so deleting or renaming it is permanent - nothing re-seeds it, and
+     * the seed only ever runs once per process anyway. Keywords cover both alphabets because a bank
+     * signs its messages in whichever of the two it was configured for.
+     */
+    private fun seedDefaultGroup(db: SQLiteDatabase) {
+        try {
+            db.query("sender_tabs", arrayOf("id", "name"), null, null, null, null, null).use { cursor ->
+                while (cursor.moveToNext()) {
+                    if (!cursor.getString(cursor.getColumnIndexOrThrow("name")).equals(
+                            DEFAULT_GROUP_NAME_EN, ignoreCase = true
+                        )
+                    ) return
+                }
+            }
+            val language = appContext.resources.configuration.locales[0]?.language
+            val isPersian = language == "fa"
+            val name = if (isPersian) DEFAULT_GROUP_NAME_FA else DEFAULT_GROUP_NAME_EN
+            val now = System.currentTimeMillis()
+            val tabId = db.insert("sender_tabs", null, ContentValues().apply {
+                put("name", name)
+                put("sort_order", 0)
+                put("created_at", now)
+                put("filter_mask", 0)
+            })
+            if (tabId <= 0L) return
+            for (keyword in DEFAULT_GROUP_KEYWORDS) {
+                db.insertWithOnConflict(
+                    "sender_tab_members", null,
+                    ContentValues().apply {
+                        put("tab_id", tabId)
+                        put("address", TAB_KEYWORD_PREFIX + keyword)
+                    },
+                    SQLiteDatabase.CONFLICT_IGNORE
+                )
+            }
+        } catch (e: SQLiteException) {
+            Log.w(TAG, "Could not seed the default group", e)
+        }
     }
 
     private fun seedPredefinedRules(db: SQLiteDatabase) {
@@ -1760,6 +1853,20 @@ class RameshDatabaseHelper private constructor(context: Context) :
         private const val TAG = "RameshDatabaseHelper"
         private const val DATABASE_NAME = "ramesh_filters.db"
         private const val DATABASE_VERSION = 8
+
+        /** Prefix marking a `sender_tab_members` row as a group keyword instead of a sender. */
+        private const val TAB_KEYWORD_PREFIX = "kw:"
+
+        private const val DEFAULT_GROUP_NAME_EN = "Bank"
+        private const val DEFAULT_GROUP_NAME_FA = "بانک"
+
+        /** Names a bank message can be recognised by, in either script. */
+        private val DEFAULT_GROUP_KEYWORDS = listOf(
+            "bank", "بانک", "مelat", "ملات", "melli", "ملی", "saman", "سامان",
+            "parsian", "پارسیان", "pasargad", "پاسارگاد", "saderat", "صادرات",
+            "refah", "رفاه", "maskan", "مسکن", "eghtesad", "اقتصاد", "shaparak", "شاپرک",
+            "resalat", "رسالت", "kargar", "کارآفرین", "سرمایه", "tourism", "گردشگری", "آینده"
+        )
         private const val SQLITE_IN_CHUNK_SIZE = 500
 
         @Volatile

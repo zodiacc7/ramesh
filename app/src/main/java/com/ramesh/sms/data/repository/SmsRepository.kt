@@ -1748,6 +1748,10 @@ class SmsRepository(
     suspend fun setTabSenders(tabId: Long, addresses: Collection<String>): Boolean =
         dbHelper.setTabSenders(tabId, addresses)
 
+    /** Rule keywords of a tab (a "group"); stored beside its senders, not instead of them. */
+    suspend fun setTabKeywords(tabId: Long, keywords: Collection<String>): Boolean =
+        dbHelper.setTabKeywords(tabId, keywords)
+
     suspend fun getTabsForSender(address: String): List<SenderTab> =
         dbHelper.getTabsForSender(address)
 
