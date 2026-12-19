@@ -100,6 +100,8 @@ data class ConversationsUiState(
     val showContactNamesInMessages: Boolean = false,
     /** Whether the built-in "All" tab is part of the strip. */
     val showAllTab: Boolean = true,
+    /** Conversations held at the top of the list. Local only - see [pinnedThreadIds] usage. */
+    val pinnedThreadIds: Set<Long> = emptySet()
     /** Changes whenever a delete request came back from the provider empty handed. */
     val deleteFailureTick: Long = 0L
 )
@@ -394,11 +396,16 @@ class ConversationsViewModel(
             emptyList()
         }
         val query = _uiState.value.searchQuery.trim()
+        val pins = runCatching { repository.getPinnedThreadIds() }.getOrDefault(emptySet())
+        if (pins != _uiState.value.pinnedThreadIds) {
+            _uiState.value = _uiState.value.copy(pinnedThreadIds = pins)
+        }
         if (cached.isNotEmpty() && _uiState.value.threads.isEmpty()) {
+            val cachedWithPins = withPinnedFlags(cached, pins)
             _uiState.value = _uiState.value.copy(
                 isLoading = false,
-                threads = cached,
-                filteredThreads = filterThreads(cached, query)
+                threads = cachedWithPins,
+                filteredThreads = filterThreads(cachedWithPins, query)
             )
         } else if (_uiState.value.threads.isEmpty()) {
             _uiState.value = _uiState.value.copy(isLoading = true)
@@ -407,10 +414,11 @@ class ConversationsViewModel(
         try {
             val loaded = repository.loadThreads()
             val currentQuery = _uiState.value.searchQuery.trim()
+            val loadedWithPins = withPinnedFlags(loaded.threads, pins)
             _uiState.value = _uiState.value.copy(
                 isLoading = false,
-                threads = loaded.threads,
-                filteredThreads = filterThreads(loaded.threads, currentQuery),
+                threads = loadedWithPins,
+                filteredThreads = filterThreads(loadedWithPins, currentQuery),
                 error = null
             )
             // Persist the verdicts this read had to compute only now that the list they describe
@@ -494,6 +502,32 @@ class ConversationsViewModel(
         super.onCleared()
     }
 
+    private fun withPinnedFlags(
+        threads: List<ConversationThread>,
+        pins: Set<Long>
+    ): List<ConversationThread> {
+        if (pins.isEmpty()) return threads.map { if (it.isPinned) it.copy(isPinned = false) else it }
+        return threads.map { it.copy(isPinned = it.threadId in pins) }
+    }
+
+    /**
+     * Pins or unpins a conversation and reorders the list in the same step, so the row moves under
+     * the finger rather than waiting for the next refresh.
+     */
+    fun setConversationPinned(threadId: Long, pinned: Boolean) {
+        val current = _uiState.value
+        val pins = if (pinned) current.pinnedThreadIds + threadId else current.pinnedThreadIds - threadId
+        _uiState.value = current.copy(
+            pinnedThreadIds = pins,
+            threads = withPinnedFlags(current.threads, pins),
+            filteredThreads = filterThreads(
+                threads = withPinnedFlags(current.threads, pins),
+                query = current.searchQuery.trim()
+            )
+        )
+        viewModelScope.launch { repository.setThreadPinned(threadId, pinned) }
+    }
+
     private fun filterThreads(
         threads: List<ConversationThread>,
         query: String,
@@ -524,12 +558,17 @@ class ConversationsViewModel(
         } else {
             tabFiltered
         }
-        if (query.isBlank()) return simFiltered
-        return simFiltered.filter {
+        // Pinned first: a stable sort leaves every other row exactly where it was, so nothing about
+        // the date order, the tab filter or the search results changes.
+        fun pinnedFirst(list: List<ConversationThread>): List<ConversationThread> =
+            if (list.any { it.isPinned }) list.sortedByDescending { it.isPinned } else list
+
+        if (query.isBlank()) return pinnedFirst(simFiltered)
+        return pinnedFirst(simFiltered.filter {
             (it.contactName?.contains(query, ignoreCase = true) == true) ||
                     it.address.contains(query, ignoreCase = true) ||
                     it.snippet.contains(query, ignoreCase = true)
-        }
+        })
     }
 
     fun selectSimFilter(subId: Int?) {

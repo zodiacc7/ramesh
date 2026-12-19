@@ -63,6 +63,8 @@ import androidx.compose.material.icons.filled.FolderOpen
 import androidx.compose.material.icons.filled.MarkChatRead
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.SelectAll
+import androidx.compose.material.icons.filled.PushPin
+import androidx.compose.material.icons.filled.PinOff
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Shield
 import androidx.compose.material.icons.filled.Tune
@@ -995,6 +997,15 @@ fun ConversationsScreen(
                         }
                     }
                     ConversationActionRow(
+                        icon = if (thread.isPinned) Icons.Default.PinOff else Icons.Default.PushPin,
+                        label = stringResource(
+                            if (thread.isPinned) R.string.inbox_unpin else R.string.inbox_pin
+                        )
+                    ) {
+                        threadOptions = null
+                        viewModel.setConversationPinned(thread.threadId, !thread.isPinned)
+                    }
+                    ConversationActionRow(
                         icon = Icons.Default.SelectAll,
                         label = stringResource(R.string.inbox_select_messages)
                     ) {
@@ -1506,6 +1517,18 @@ private fun ConversationItem(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically
             ) {
+                if (thread.isPinned) {
+                    // Small and quiet: the pin is there so a long list can be scanned, not so it
+                    // competes with the unread badge.
+                    Icon(
+                        imageVector = Icons.Default.PushPin,
+                        contentDescription = stringResource(R.string.inbox_pinned),
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier
+                            .size(13.dp)
+                            .padding(end = 4.dp)
+                    )
+                }
                 Text(
                     text = displayName,
                     style = MaterialTheme.typography.titleMedium.contentAware(),

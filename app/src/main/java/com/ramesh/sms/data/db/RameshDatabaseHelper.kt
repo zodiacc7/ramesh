@@ -111,6 +111,7 @@ class RameshDatabaseHelper private constructor(context: Context) :
         )
 
         createCachedThreadsTable(db)
+        createThreadPinsTable(db)
         createSenderTabsTables(db)
         createMessageReactionsTable(db)
         db.execSQL("CREATE INDEX IF NOT EXISTS idx_spam_meta_address ON spam_message_meta(address)")
@@ -151,6 +152,9 @@ class RameshDatabaseHelper private constructor(context: Context) :
         }
         migrate("cached_threads.new_spam_count") {
             db.execSQL("ALTER TABLE cached_threads ADD COLUMN new_spam_count INTEGER NOT NULL DEFAULT 0")
+        }
+        migrate("thread_pins") {
+            createThreadPinsTable(db)
         }
         if (predefinedRulesSeeded) return
         seedPredefinedRules(db)
@@ -1130,6 +1134,45 @@ class RameshDatabaseHelper private constructor(context: Context) :
 
     // --- Sender Tabs Operations ---
 
+    /** Thread ids the user pinned, newest pin first (the list itself is not ordered by it). */
+    suspend fun getPinnedThreadIds(): Set<Long> = withContext(Dispatchers.IO) {
+        val ids = mutableSetOf<Long>()
+        try {
+            readableDatabase.query(
+                "thread_pins", arrayOf("thread_id"), null, null, null, null, "pinned_at DESC"
+            ).use { cursor ->
+                val idx = cursor.getColumnIndexOrThrow("thread_id")
+                while (cursor.moveToNext()) ids.add(cursor.getLong(idx))
+            }
+        } catch (e: SQLiteException) {
+            Log.w(TAG, "Could not read pinned conversations", e)
+        }
+        ids
+    }
+
+    /**
+     * Pins or unpins one conversation.
+     *
+     * A conversation the provider no longer returns keeps its row here; it is tiny, and if the thread
+     * comes back (undo window, resync) the pin the user set is still where they left it.
+     */
+    suspend fun setThreadPinned(threadId: Long, pinned: Boolean) = withContext(Dispatchers.IO) {
+        if (threadId <= 0L) return@withContext
+        try {
+            val db = writableDatabase
+            if (pinned) {
+                db.execSQL(
+                    "INSERT OR IGNORE INTO thread_pins(thread_id, pinned_at) VALUES (?, ?)",
+                    arrayOf(threadId, System.currentTimeMillis())
+                )
+            } else {
+                db.delete("thread_pins", "thread_id = ?", arrayOf(threadId.toString()))
+            }
+        } catch (e: SQLiteException) {
+            Log.w(TAG, "Could not store pin for thread $threadId", e)
+        }
+    }
+
     suspend fun getAllTabs(): List<SenderTab> = withContext(Dispatchers.IO) {
         val db = readableDatabase
         val membersMap = mutableMapOf<Long, MutableSet<String>>()
@@ -1464,6 +1507,25 @@ class RameshDatabaseHelper private constructor(context: Context) :
                 message_id INTEGER PRIMARY KEY,
                 emoji TEXT NOT NULL,
                 created_at INTEGER NOT NULL
+            )
+            """.trimIndent()
+        )
+    }
+
+    /**
+     * Pinned conversations, stored here rather than in the telephony provider.
+     *
+     * The platform has no notion of a pinned thread, and the thread cache is rewritten from the
+     * provider on every refresh, so a pin kept there would be lost. A local table also means a pin
+     * survives on this phone only, which is what was asked for: no sync, no provider write, nothing
+     * another app can see.
+     */
+    private fun createThreadPinsTable(db: SQLiteDatabase) {
+        db.execSQL(
+            """
+            CREATE TABLE IF NOT EXISTS thread_pins (
+                thread_id INTEGER PRIMARY KEY,
+                pinned_at INTEGER NOT NULL
             )
             """.trimIndent()
         )

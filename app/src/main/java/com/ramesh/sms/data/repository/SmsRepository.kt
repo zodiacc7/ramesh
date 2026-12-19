@@ -1708,6 +1708,15 @@ class SmsRepository(
 
     suspend fun getAllTabs(): List<SenderTab> = dbHelper.getAllTabs()
 
+    /**
+     * Conversations the user pinned. Local only: the telephony provider has no pin, and a thread
+     * cache that is rebuilt from the provider on every refresh is nowhere to keep one.
+     */
+    suspend fun getPinnedThreadIds(): Set<Long> = dbHelper.getPinnedThreadIds()
+
+    suspend fun setThreadPinned(threadId: Long, pinned: Boolean) =
+        dbHelper.setThreadPinned(threadId, pinned)
+
     suspend fun createTab(
         name: String,
         addresses: Collection<String> = emptyList(),
