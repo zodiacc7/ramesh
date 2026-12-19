@@ -785,6 +785,9 @@ fun ChatScreen(
                     onOutsideTap = onClearTextSelection,
                     // A tapped code, link or number copies through the same path as Copy.
                     onCopyText = copyToClipboard,
+                    showContactNames = state.showContactNames,
+                    isGroupThread = state.isGroupThread,
+                    participantNames = state.participantNames,
                     address = state.address,
                     contactName = state.contactName,
                     photoUri = state.photoUri,
@@ -1185,7 +1188,11 @@ private fun ChatMessageList(
     pendingSendSecondsLeft: Int = 0,
     onCancelPendingSend: () -> Unit = {},
     /** Copies a tapped code, link or number; the bubble owns the underline and the menu. */
-    onCopyText: (String) -> Unit = {}
+    onCopyText: (String) -> Unit = {},
+    /** Group threads label each sender run; a one-to-one chat would repeat its own title. */
+    showContactNames: Boolean = false,
+    isGroupThread: Boolean = false,
+    participantNames: Map<String, String> = emptyMap()
 ) {
     val look = AppearanceStore.current
     val simSlotMap = remember(availableSims) {
@@ -1266,9 +1273,31 @@ private fun ChatMessageList(
                 enter = messageEnterTransition(MessageAnimation.SLIDE),
                 exit = messageExitTransition(MessageAnimation.SLIDE)
             ) {
+            // A run of incoming bubbles from the same person is labelled once, on the bubble
+            // nearest the previous message, the same way the avatar already groups them.
+            val startsSenderRun = showContactNames && isGroupThread &&
+                !message.isSent && !message.isSpam &&
+                (olderMessage == null || olderMessage.isSent || olderMessage.address != message.address)
+            val senderLabel = if (startsSenderRun) {
+                participantNames[message.address] ?: senderDisplayName(null, message.address)
+            } else {
+                null
+            }
             Column(modifier = Modifier.fillMaxWidth()) {
                 if (headerText != null) {
                     ChatDateHeader(text = headerText)
+                }
+                if (senderLabel != null) {
+                    Text(
+                        text = senderLabel,
+                        style = MaterialTheme.typography.labelMedium,
+                        fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.primary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier
+                            .padding(start = 52.dp, bottom = 2.dp)
+                    )
                 }
                 if (message.isSpam) {
                     SpamMessagePill(

@@ -804,6 +804,12 @@ class SmsRepository(
             return@withContext SendSmsResult(sent = false, storedInProvider = storedInProvider)
         }
 
+        // The message is on its way: this is the moment the optional "sent" click belongs to, not
+        // the earlier database write and not the radio ack, which can be seconds late or never come.
+        if (userPreferences.sendSound) {
+            com.ramesh.sms.engine.OutboundSounds.play(context)
+        }
+
         if (sentAck == null) {
             // The caller explicitly asked not to wait; the dispatch itself already succeeded.
             return@withContext SendSmsResult(sent = true, storedInProvider = storedInProvider)

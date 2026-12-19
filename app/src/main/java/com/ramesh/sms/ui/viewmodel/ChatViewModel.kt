@@ -70,6 +70,12 @@ data class ChatUiState(
     val pendingSendText: String? = null,
     /** Messages hidden while they wait out the undo window before being deleted for real. */
     val pendingDeleteIds: Set<Long> = emptySet(),
+    /** Setting: label a group bubble with the sender's contact name instead of leaving it anonymous. */
+    val showContactNames: Boolean = false,
+    /** True when the thread has more than one sender; a one-to-one chat needs no labels. */
+    val isGroupThread: Boolean = false,
+    /** Sender address to contact name, for the labels above group bubbles. */
+    val participantNames: Map<String, String> = emptyMap(),
     /** When the undo window closes; 0 when nothing is waiting. */
     val undoUntil: Long = 0L,
     /** Whether freshly filtered spam is marked as new (Settings toggle). */
@@ -127,6 +133,7 @@ class ChatViewModel(
             enableDateTapShamsiToggle = userPreferences.enableDateTapShamsiToggle,
             appLanguage = userPreferences.appLanguage,
             showNewSpam = userPreferences.showNewSpam,
+            showContactNames = userPreferences.showContactNamesInMessages,
         )
     )
     val uiState: StateFlow<ChatUiState> = _uiState.asStateFlow()
@@ -225,6 +232,7 @@ class ChatViewModel(
                         error = null
                     )
                 }
+                loadParticipantNames(_uiState.value.messages)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -233,6 +241,36 @@ class ChatViewModel(
                     error = e.message ?: "Failed to load chat messages"
                 )
             }
+        }
+    }
+
+    /**
+     * Contact names for the people who sent messages in this thread.
+     *
+     * A one-to-one conversation already says who the other side is in its title, so this only runs
+     * for a group thread, where each bubble needs its own sender. Queries are cheap but not free, so
+     * the list is capped and everything runs off the main thread.
+     */
+    private fun loadParticipantNames(messages: List<SmsMessage>) {
+        if (!_uiState.value.showContactNames) return
+        val senders = messages.asSequence()
+            .filter { it.isInbox }
+            .map { it.address }
+            .filter { it.isNotBlank() }
+            .distinct()
+            .toList()
+        val isGroup = senders.size > 1
+        if (senders.size <= 1) {
+            if (_uiState.value.participantNames.isNotEmpty() || _uiState.value.isGroupThread) {
+                _uiState.value = _uiState.value.copy(participantNames = emptyMap(), isGroupThread = false)
+            }
+            return
+        }
+        viewModelScope.launch(Dispatchers.IO) {
+            val names = senders.take(MAX_PARTICIPANT_LOOKUPS).mapNotNull { address ->
+                repository.resolveContactName(address)?.let { address to it }
+            }.toMap()
+            _uiState.value = _uiState.value.copy(participantNames = names, isGroupThread = true)
         }
     }
 
@@ -770,6 +808,9 @@ class ChatViewModel(
 
     companion object {
         private const val MESSAGE_PAGE_SIZE = 100
+
+        /** Cap on contact lookups per group thread; a group bigger than this is labelled by number. */
+        private const val MAX_PARTICIPANT_LOOKUPS = 12
         private const val MAX_TARGET_PAGES = 20
         private const val SMS_OBSERVER_DEBOUNCE_MS = 400L
     }

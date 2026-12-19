@@ -44,6 +44,14 @@ class SmsSentReceiver : BroadcastReceiver() {
             updateStatus(context, messageId, action, ok)
         }
 
+        // "Delivered" is the one report the user cannot see until they open the thread, so the
+        // optional sound is what tells them it landed. Only the success case chirps.
+        if (action == ACTION_SMS_DELIVERED && ok &&
+            com.ramesh.sms.data.util.AppPreferences(context).deliverySound
+        ) {
+            com.ramesh.sms.engine.OutboundSounds.play(context)
+        }
+
         if (action == ACTION_SMS_SENT && token != -1L) {
             SmsSendTracker.onPartResult(token, partCount, ok)
         }
