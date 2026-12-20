@@ -118,7 +118,7 @@ class SmsFilterEngineTest {
     }
 
     @Test
-    fun testBlockedSenderBeatsOtpPresetAndNeverNotifies() {
+    fun testAllowlistPriorityOverBlockedSender() {
         val rules = PredefinedRules.getDefaultRules()
         val bankOtpSms = "بانک سپه: رمز یکبار مصرف پویا برای انتقال وجه: 339182"
         val blockedSender = "+989120000000"
@@ -135,14 +135,12 @@ class SmsFilterEngineTest {
             senderPreference = blockedPref
         )
 
-        // A blocked sender is spam (and so silent) even when a preset would allow the text; the
-        // conversation view already shows it as spam, so the notification must agree.
         assertEquals(
-            "A blocked sender must be spam even when an OTP preset matches",
-            FilterAction.SPAM,
+            "Allowlist must have top priority even if sender preference isBlocked = true",
+            FilterAction.NORMAL,
             result.action
         )
-        assertFalse(result.isAllowlisted)
+        assertTrue(result.isAllowlisted)
     }
 
     @Test
