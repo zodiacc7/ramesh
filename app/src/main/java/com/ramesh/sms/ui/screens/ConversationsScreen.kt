@@ -333,6 +333,7 @@ fun ConversationsScreen(
                 isDebuggable = isDebuggable,
                 onClearSelection = { viewModel.clearSelection() },
                 onSelectAll = { viewModel.selectAllThreads() },
+                onTogglePinSelected = { pinned -> viewModel.setSelectedPinned(pinned) },
                 onMarkSelectedRead = {
                     viewModel.markSelectedConversationsRead { count ->
                         Toast.makeText(
@@ -1132,6 +1133,7 @@ private fun ConversationsTopBar(
     isDebuggable: Boolean,
     onClearSelection: () -> Unit,
     onSelectAll: () -> Unit,
+    onTogglePinSelected: (Boolean) -> Unit = {},
     onMarkSelectedRead: () -> Unit,
     deleteArmed: Boolean = false,
     onDeleteSelected: () -> Unit,
@@ -1170,6 +1172,19 @@ private fun ConversationsTopBar(
                     Icon(
                         imageVector = if (allFilteredSelected) Icons.Default.Deselect else Icons.Default.SelectAll,
                         contentDescription = if (allFilteredSelected) "Deselect all" else "Select all",
+                        tint = MaterialTheme.colorScheme.primary
+                    )
+                }
+
+                // Pin acts on the whole selection: unpin when every selected chat is already pinned.
+                val selectedThreads = threads.filter { it.threadId in selectedThreadIds }
+                val allSelectedPinned = selectedThreads.isNotEmpty() && selectedThreads.all { it.isPinned }
+                IconButton(onClick = { onTogglePinSelected(!allSelectedPinned) }) {
+                    Icon(
+                        imageVector = Icons.Default.PushPin,
+                        contentDescription = stringResource(
+                            if (allSelectedPinned) R.string.inbox_unpin else R.string.inbox_pin
+                        ),
                         tint = MaterialTheme.colorScheme.primary
                     )
                 }

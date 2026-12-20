@@ -106,6 +106,16 @@ class SmsFilterEngine(
                 }
             }
 
+            // 2b. Whitelisted sender: nothing that follows (block, spam tier, rules) can touch it.
+            if (senderPreference?.isWhitelisted == true) {
+                return FilterResult(
+                    action = FilterAction.NORMAL,
+                    matchedRuleName = "Contact Setting (Whitelist)",
+                    matchedPattern = normalizedSender,
+                    isAllowlisted = true
+                )
+            }
+
             // 3. Check Sender Preference / Block status
             if (senderPreference?.isBlocked == true) {
                 return FilterResult(

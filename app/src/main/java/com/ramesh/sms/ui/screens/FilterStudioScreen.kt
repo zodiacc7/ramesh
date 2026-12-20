@@ -92,7 +92,9 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.ramesh.sms.R
 import com.ramesh.sms.data.model.FilterAction
 import com.ramesh.sms.data.model.FilterRule
+import com.ramesh.sms.data.model.GroupWord
 import com.ramesh.sms.data.model.RuleGroup
+import com.ramesh.sms.data.model.WordScope
 import com.ramesh.sms.data.model.SenderTab
 import com.ramesh.sms.data.model.RuleListType
 import com.ramesh.sms.engine.SmsFilterEngine
@@ -107,7 +109,7 @@ import com.ramesh.sms.ui.viewmodel.DecidedSender
 import com.ramesh.sms.ui.viewmodel.FilterStudioUiState
 import com.ramesh.sms.ui.viewmodel.FilterStudioViewModel
 
-private enum class FilterStudioTab { Playground, Groups, Allowlist, Blocklist, Presets, Decisions }
+private enum class FilterStudioTab { Playground, Allowlist, Blocklist, Groups, Presets, Decisions }
 
 /** The action tier as the UI should spell it, in the current language. */
 @Composable
@@ -365,7 +367,7 @@ fun FilterStudioScreen(
                     groups = state.groups,
                     onCreate = { name -> viewModel.createGroup(name) },
                     onDelete = { groupId -> viewModel.deleteGroup(groupId) },
-                    onAddWord = { groupId, isDeny, word -> viewModel.addGroupWord(groupId, isDeny, word) },
+                    onAddWord = { groupId, isDeny, word, scope -> viewModel.addGroupWord(groupId, isDeny, word, scope) },
                     onRemoveWord = { groupId, isDeny, word -> viewModel.removeGroupWord(groupId, isDeny, word) }
                 )
                 FilterStudioTab.Presets -> PredefinedRulesTab(
@@ -1884,8 +1886,8 @@ private fun GroupsTab(
     groups: List<RuleGroup>,
     onCreate: (String) -> Unit,
     onDelete: (Long) -> Unit,
-    onAddWord: (Long, Boolean, String) -> Unit,
-    onRemoveWord: (Long, Boolean, String) -> Unit
+    onAddWord: (Long, Boolean, String, WordScope) -> Unit,
+    onRemoveWord: (Long, Boolean, GroupWord) -> Unit
 ) {
     var newName by remember { mutableStateOf("") }
     var pendingDelete by remember { mutableStateOf<RuleGroup?>(null) }
@@ -1975,7 +1977,7 @@ private fun GroupsTab(
                             title = stringResource(R.string.filter_groups_allow_title),
                             hint = stringResource(R.string.filter_groups_allow_hint),
                             words = group.allow,
-                            onAdd = { onAddWord(group.id, false, it) },
+                            onAdd = { word, scope -> onAddWord(group.id, false, word, scope) },
                             onRemove = { onRemoveWord(group.id, false, it) }
                         )
                         Spacer(modifier = Modifier.height(12.dp))
@@ -1983,7 +1985,7 @@ private fun GroupsTab(
                             title = stringResource(R.string.filter_groups_deny_title),
                             hint = stringResource(R.string.filter_groups_deny_hint),
                             words = group.deny,
-                            onAdd = { onAddWord(group.id, true, it) },
+                            onAdd = { word, scope -> onAddWord(group.id, true, word, scope) },
                             onRemove = { onRemoveWord(group.id, true, it) }
                         )
                     }
@@ -2020,11 +2022,18 @@ private fun GroupsTab(
 private fun GroupWordSection(
     title: String,
     hint: String,
-    words: Set<String>,
-    onAdd: (String) -> Unit,
-    onRemove: (String) -> Unit
+    words: Set<GroupWord>,
+    onAdd: (String, WordScope) -> Unit,
+    onRemove: (GroupWord) -> Unit
 ) {
     var draft by remember { mutableStateOf("") }
+    var scope by remember { mutableStateOf(WordScope.ANY) }
+    val scopeLabels = mapOf(
+        WordScope.ANY to stringResource(R.string.filter_groups_scope_any),
+        WordScope.NUMBER to stringResource(R.string.filter_groups_scope_number),
+        WordScope.CONTACT to stringResource(R.string.filter_groups_scope_contact),
+        WordScope.MESSAGE to stringResource(R.string.filter_groups_scope_message)
+    )
 
     Text(
         text = title,
@@ -2050,7 +2059,12 @@ private fun GroupWordSection(
                 .horizontalScroll(rememberScrollState()),
             horizontalArrangement = Arrangement.spacedBy(6.dp)
         ) {
-            words.sorted().forEach { word ->
+            words.sortedBy { it.text }.forEach { word ->
+                val chipText = if (word.scope == WordScope.ANY) {
+                    word.text
+                } else {
+                    "${scopeLabels[word.scope].orEmpty()}: ${word.text}"
+                }
                 Surface(
                     shape = PillShape,
                     color = MaterialTheme.colorScheme.surfaceContainerHigh,
@@ -2062,10 +2076,10 @@ private fun GroupWordSection(
                         verticalAlignment = Alignment.CenterVertically,
                         modifier = Modifier.padding(start = 10.dp, end = 6.dp, top = 4.dp, bottom = 4.dp)
                     ) {
-                        Text(text = word, style = MaterialTheme.typography.labelMedium)
+                        Text(text = chipText, style = MaterialTheme.typography.labelMedium)
                         Icon(
                             imageVector = Icons.Default.Close,
-                            contentDescription = stringResource(R.string.filter_groups_remove_keyword, word),
+                            contentDescription = stringResource(R.string.filter_groups_remove_keyword, chipText),
                             modifier = Modifier.padding(start = 4.dp).size(14.dp),
                             tint = MaterialTheme.colorScheme.outline
                         )
@@ -2075,6 +2089,24 @@ private fun GroupWordSection(
         }
     }
     Spacer(modifier = Modifier.height(8.dp))
+    // Where the word is looked for: the whole conversation, only the number, only the saved name,
+    // or only the text of the last message.
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .horizontalScroll(rememberScrollState()),
+        horizontalArrangement = Arrangement.spacedBy(6.dp)
+    ) {
+        WordScope.entries.forEach { option ->
+            FilterChip(
+                selected = scope == option,
+                onClick = { scope = option },
+                label = { Text(scopeLabels[option].orEmpty(), style = MaterialTheme.typography.labelSmall) },
+                shape = PillShape
+            )
+        }
+    }
+    Spacer(modifier = Modifier.height(6.dp))
     Row(verticalAlignment = Alignment.CenterVertically) {
         OutlinedTextField(
             value = draft,
@@ -2088,7 +2120,7 @@ private fun GroupWordSection(
         Spacer(modifier = Modifier.width(6.dp))
         IconButton(
             onClick = {
-                onAdd(draft.trim())
+                onAdd(draft.trim(), scope)
                 draft = ""
             },
             enabled = draft.isNotBlank()
@@ -2158,11 +2190,13 @@ private fun DecisionsTab(
             ) {
                 items(items = filtered, key = { it.address }) { sender ->
                     val chipColor = when {
+                        sender.isWhitelisted -> MaterialTheme.colorScheme.primaryContainer
                         sender.isBlocked -> MaterialTheme.colorScheme.errorContainer
                         sender.action == FilterAction.SPAM -> MaterialTheme.colorScheme.errorContainer
                         else -> MaterialTheme.colorScheme.secondaryContainer
                     }
                     val chipContent = when {
+                        sender.isWhitelisted -> MaterialTheme.colorScheme.onPrimaryContainer
                         sender.isBlocked || sender.action == FilterAction.SPAM ->
                             MaterialTheme.colorScheme.onErrorContainer
                         else -> MaterialTheme.colorScheme.onSecondaryContainer
@@ -2194,6 +2228,7 @@ private fun DecisionsTab(
                             Text(
                                 text = stringResource(
                                     when {
+                                        sender.isWhitelisted -> R.string.filter_decision_whitelist
                                         sender.isBlocked -> R.string.filter_decision_blocked
                                         sender.action == FilterAction.SPAM -> R.string.filter_decision_spam
                                         else -> R.string.filter_decision_silent

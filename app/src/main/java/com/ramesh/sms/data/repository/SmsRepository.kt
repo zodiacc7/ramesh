@@ -17,6 +17,7 @@ import com.ramesh.sms.data.db.RameshDatabaseHelper
 import com.ramesh.sms.data.db.SpamMetaWrite
 import com.ramesh.sms.data.model.ConversationThread
 import com.ramesh.sms.data.model.FilterAction
+import com.ramesh.sms.data.model.GroupWord
 import com.ramesh.sms.data.model.PreferredSimMode
 import com.ramesh.sms.data.model.SearchMessageResult
 import com.ramesh.sms.data.model.SenderPreference
@@ -1712,10 +1713,10 @@ class SmsRepository(
     /** Rule groups from Filter Studio, offered as filters in the tab editor. */
     suspend fun getAllGroups(): List<RuleGroup> = dbHelper.getAllGroups()
 
-    suspend fun createGroup(name: String, allow: Collection<String>, deny: Collection<String>): Long =
+    suspend fun createGroup(name: String, allow: Collection<GroupWord>, deny: Collection<GroupWord>): Long =
         dbHelper.createGroup(name, allow, deny)
 
-    suspend fun setGroupWords(groupId: Long, allow: Collection<String>, deny: Collection<String>): Boolean =
+    suspend fun setGroupWords(groupId: Long, allow: Collection<GroupWord>, deny: Collection<GroupWord>): Boolean =
         dbHelper.setGroupWords(groupId, allow, deny)
 
     suspend fun setTabGroups(tabId: Long, groupIds: Collection<Long>): Boolean =

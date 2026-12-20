@@ -45,23 +45,53 @@ data class SenderTab(
 }
 
 /**
+ * Which part of a conversation a group word is looked for in.
+ *
+ * [ANY] keeps the old behaviour (name, number or last message). The others narrow the word to one
+ * field, so a word such as "بانک" can match a sender's saved name without matching every message
+ * that happens to mention a bank.
+ */
+enum class WordScope(val code: String, val label: String) {
+    ANY("", "Anywhere"),
+    NUMBER("n", "Number"),
+    CONTACT("c", "Contact name"),
+    MESSAGE("m", "Message text");
+
+    companion object {
+        fun fromCode(code: String): WordScope? = entries.firstOrNull { it.code == code }
+    }
+}
+
+/** One allow or deny entry of a rule group: the text and the field it is looked for in. */
+@Immutable
+data class GroupWord(val text: String, val scope: WordScope = WordScope.ANY) {
+    fun matches(contactName: String?, address: String, snippet: String?): Boolean {
+        val fields: List<String> = when (scope) {
+            WordScope.ANY -> listOfNotNull(contactName, address, snippet)
+            WordScope.NUMBER -> listOf(address)
+            WordScope.CONTACT -> listOfNotNull(contactName)
+            WordScope.MESSAGE -> listOfNotNull(snippet)
+        }
+        return fields.any { it.contains(text, ignoreCase = true) }
+    }
+}
+
+/**
  * A reusable rule group, made in Filter Studio and offered as a filter in the tab editor.
  *
- * A conversation passes when [allow] is empty or any allow word appears in its name, number or
- * last message, and no [deny] word appears there.
+ * A conversation passes when [allow] is empty or any allow word matches, and no [deny] word
+ * matches. Each word is checked only in the field its [GroupWord.scope] names.
  */
 @Immutable
 data class RuleGroup(
     val id: Long,
     val name: String,
-    val allow: Set<String> = emptySet(),
-    val deny: Set<String> = emptySet()
+    val allow: Set<GroupWord> = emptySet(),
+    val deny: Set<GroupWord> = emptySet()
 ) {
-    fun accepts(texts: List<String>): Boolean {
-        val allowed = allow.isEmpty() || allow.any { word ->
-            texts.any { it.contains(word, ignoreCase = true) }
-        }
-        val denied = deny.any { word -> texts.any { it.contains(word, ignoreCase = true) } }
+    fun accepts(contactName: String?, address: String, snippet: String?): Boolean {
+        val allowed = allow.isEmpty() || allow.any { it.matches(contactName, address, snippet) }
+        val denied = deny.any { it.matches(contactName, address, snippet) }
         return allowed && !denied
     }
 }
