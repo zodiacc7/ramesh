@@ -8,7 +8,8 @@ import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.background
+import androidx.compose.foundation.shapes.GenericShape
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
@@ -28,6 +29,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -35,6 +37,17 @@ import androidx.compose.ui.unit.sp
 import com.ramesh.sms.R
 import com.ramesh.sms.data.model.SimInfo
 import com.ramesh.sms.theme.PillShape
+
+/** A SIM card outline: square-ish, with the top-right corner clipped off, like a physical card. */
+private val SimCardShape: Shape = GenericShape { size, _ ->
+    val cut = size.width * 0.34f
+    moveTo(0f, 0f)
+    lineTo(size.width - cut, 0f)
+    lineTo(size.width, cut)
+    lineTo(size.width, size.height)
+    lineTo(0f, size.height)
+    close()
+}
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -44,8 +57,13 @@ fun SimToggleButton(
     onToggleSim: () -> Unit,
     onSelectSim: (SimInfo) -> Unit,
     modifier: Modifier = Modifier,
-    /** Colour of the icon and the slot number; the chat passes the send button's colour. */
-    tint: Color = MaterialTheme.colorScheme.primary
+    /** Colour of the SIM card; the chat passes the send button's colour. */
+    tint: Color = MaterialTheme.colorScheme.primary,
+    /**
+     * Colour of the slot number printed on the card. It has to be the colour of the surface the
+     * button sits on, so the number reads as a cut-out, the way a SIM number is printed on a card.
+     */
+    cutoutColor: Color = MaterialTheme.colorScheme.surfaceContainer
 ) {
     if (availableSims.size <= 1) return
 
@@ -73,28 +91,29 @@ fun SimToggleButton(
                     }
                 )
         ) {
-            Icon(
-                imageVector = Icons.Default.SimCard,
-                contentDescription = stringResource(R.string.comp_switch_sim),
-                tint = tint,
-                modifier = Modifier.size(26.dp)
-            )
-            AnimatedContent(
-                targetState = slotNumber,
-                transitionSpec = {
-                    slideInVertically { it } togetherWith slideOutVertically { -it }
-                },
-                label = "SimSlotAnim"
-            ) { targetSlot ->
-                Text(
-                    text = "$targetSlot",
-                    style = MaterialTheme.typography.labelSmall,
-                    fontWeight = FontWeight.ExtraBold,
-                    color = tint,
-                    fontSize = 14.sp,
-                    // Centred on the chip part of the card icon, which is not its geometric middle.
-                    modifier = Modifier.offset(y = 2.dp)
-                )
+            // A solid SIM card in the send colour, with its slot number cut out of it.
+            Box(
+                contentAlignment = Alignment.Center,
+                modifier = Modifier
+                    .size(width = 24.dp, height = 30.dp)
+                    .clip(SimCardShape)
+                    .background(tint)
+            ) {
+                AnimatedContent(
+                    targetState = slotNumber,
+                    transitionSpec = {
+                        slideInVertically { it } togetherWith slideOutVertically { -it }
+                    },
+                    label = "SimSlotAnim"
+                ) { targetSlot ->
+                    Text(
+                        text = "$targetSlot",
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = FontWeight.ExtraBold,
+                        color = cutoutColor,
+                        fontSize = 15.sp
+                    )
+                }
             }
         }
 

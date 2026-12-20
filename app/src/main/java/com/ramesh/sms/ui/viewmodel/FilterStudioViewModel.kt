@@ -5,6 +5,8 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.ramesh.sms.data.db.RameshDatabaseHelper
 import com.ramesh.sms.data.model.FilterAction
+import com.ramesh.sms.data.model.GroupWord
+import com.ramesh.sms.data.model.WordScope
 import com.ramesh.sms.data.model.RuleGroup
 import com.ramesh.sms.data.model.FilterRule
 import com.ramesh.sms.data.model.PredefinedRules
@@ -36,11 +38,13 @@ data class DecidedSender(
     val displayName: String?,
     val action: FilterAction,
     val isBlocked: Boolean,
-    val updatedAt: Long
+    val updatedAt: Long,
+    val isWhitelisted: Boolean = false
 ) {
     /** What the row should say, in one word. */
     val label: String
         get() = when {
+            isWhitelisted -> "Whitelist"
             isBlocked -> "Blocked"
             action == FilterAction.SPAM -> "Spam"
             action == FilterAction.SILENT -> "Silent"
@@ -117,20 +121,21 @@ class FilterStudioViewModel(application: Application) : AndroidViewModel(applica
         }
     }
 
-    /** Adds a word to the allow list, or to the deny list when [isDeny] is set. */
-    fun addGroupWord(groupId: Long, isDeny: Boolean, word: String) {
+    /** Adds a word to the allow list, or to the deny list when [isDeny] is set, limited to [scope]. */
+    fun addGroupWord(groupId: Long, isDeny: Boolean, word: String, scope: WordScope) {
         val trimmed = word.trim()
         if (trimmed.isEmpty()) return
+        val entry = GroupWord(trimmed, scope)
         viewModelScope.launch {
             val group = _uiState.value.groups.find { it.id == groupId } ?: return@launch
-            val allow = if (isDeny) group.allow else group.allow + trimmed
-            val deny = if (isDeny) group.deny + trimmed else group.deny
+            val allow = if (isDeny) group.allow else group.allow + entry
+            val deny = if (isDeny) group.deny + entry else group.deny
             dbHelper.setGroupWords(groupId, allow, deny)
             loadGroups()
         }
     }
 
-    fun removeGroupWord(groupId: Long, isDeny: Boolean, word: String) {
+    fun removeGroupWord(groupId: Long, isDeny: Boolean, word: GroupWord) {
         viewModelScope.launch {
             val group = _uiState.value.groups.find { it.id == groupId } ?: return@launch
             val allow = if (isDeny) group.allow else group.allow - word
@@ -150,6 +155,7 @@ class FilterStudioViewModel(application: Application) : AndroidViewModel(applica
             val decided = dbHelper.getAllSenderPreferences().values
                 .filter { pref ->
                     pref.isBlocked ||
+                        pref.isWhitelisted ||
                         pref.defaultAction == FilterAction.SPAM ||
                         pref.defaultAction == FilterAction.SILENT
                 }
@@ -159,7 +165,8 @@ class FilterStudioViewModel(application: Application) : AndroidViewModel(applica
                         displayName = pref.displayName,
                         action = pref.defaultAction,
                         isBlocked = pref.isBlocked,
-                        updatedAt = pref.updatedAt
+                        updatedAt = pref.updatedAt,
+                        isWhitelisted = pref.isWhitelisted
                     )
                 }
                 .sortedByDescending { it.updatedAt }
@@ -174,7 +181,7 @@ class FilterStudioViewModel(application: Application) : AndroidViewModel(applica
         }
     }
 
-    /** Puts a sender back to normal: no spam tier, not blocked, verdict re-evaluated. */
+    /** Puts a sender back to normal: no spam tier, not blocked, not whitelisted, verdict re-evaluated. */
     fun restoreSender(address: String) {
         viewModelScope.launch {
             val existing = dbHelper.getSenderPreference(address)
@@ -182,6 +189,7 @@ class FilterStudioViewModel(application: Application) : AndroidViewModel(applica
                 (existing ?: SenderPreference(address = address)).copy(
                     defaultAction = FilterAction.NORMAL,
                     isBlocked = false,
+                    isWhitelisted = false,
                     updatedAt = System.currentTimeMillis()
                 )
             )

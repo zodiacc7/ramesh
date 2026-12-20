@@ -9,7 +9,8 @@ import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.MutableTransitionState
-import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
@@ -109,6 +110,7 @@ import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.platform.LocalTextToolbar
 import androidx.compose.ui.platform.TextToolbarStatus
 import androidx.compose.ui.res.stringResource
@@ -377,16 +379,22 @@ fun ChatScreen(
             }
         }
     }
-    // A send held by the delay: its text stays in the composer and fills one step per second.
+    // A send held by the delay: its text stays in the composer, which fills across the whole delay.
     val isHeldForSend = state.pendingSendText != null
     val shownInput = state.pendingSendText ?: inputText
-    val heldTotal = state.pendingSendTotalSeconds.coerceAtLeast(1)
-    val heldDone = (heldTotal - state.pendingSendSecondsLeft + 1).coerceIn(0, heldTotal)
-    val sendProgress by animateFloatAsState(
-        targetValue = heldDone / heldTotal.toFloat(),
-        animationSpec = tween(durationMillis = 900),
-        label = "SendDelayFill"
-    )
+    // One continuous fill over the whole delay: it starts empty and reaches full exactly when the
+    // delay ends. A new queued send restarts it; a cancel (startedAt back to 0) empties it.
+    val sendFill = remember { Animatable(0f) }
+    LaunchedEffect(state.pendingSendStartedAt) {
+        sendFill.snapTo(0f)
+        if (state.pendingSendStartedAt > 0L) {
+            val totalMillis = state.pendingSendTotalSeconds.coerceAtLeast(1) * 1_000
+            sendFill.animateTo(
+                targetValue = 1f,
+                animationSpec = tween(durationMillis = totalMillis, easing = LinearEasing)
+            )
+        }
+    }
     val performSend: () -> Unit = {
         if (inputText.isNotBlank() && !state.isSending) {
             val text = inputText
@@ -605,13 +613,17 @@ fun ChatScreen(
                                 .clip(InputBarShape)
                         ) {
                         if (isHeldForSend) {
-                            Box(modifier = Modifier.matchParentSize()) {
-                                Box(
-                                    modifier = Modifier
-                                        .fillMaxHeight()
-                                        .fillMaxWidth(sendProgress)
-                                        .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.22f))
-                                )
+                            // Always left to right, whatever the text direction of the message: the
+                            // fill is the clock, and a clock does not run backwards for Persian.
+                            CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+                                Box(modifier = Modifier.matchParentSize()) {
+                                    Box(
+                                        modifier = Modifier
+                                            .fillMaxHeight()
+                                            .fillMaxWidth(sendFill.value)
+                                            .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.3f))
+                                    )
+                                }
                             }
                         }
                         OutlinedTextField(
@@ -985,8 +997,8 @@ fun ChatScreen(
             senderTabIds = state.senderTabIds,
             availableSims = state.availableSims,
             onDismiss = { showSettingsSheet = false },
-            onUpdateAction = { action ->
-                viewModel.updateSenderDefaultAction(action)
+            onUpdateAction = { action, whitelisted ->
+                viewModel.updateSenderDefaultAction(action, whitelisted)
             },
             onUpdatePreferredSim = { preferredSubId ->
                 viewModel.setPreferredSim(preferredSubId)

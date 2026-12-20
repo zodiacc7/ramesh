@@ -820,6 +820,13 @@ class ConversationsViewModel(
         isSelectionMode = false
     }
 
+    /** Pins every selected conversation, or unpins them all when they are already all pinned. */
+    fun setSelectedPinned(pinned: Boolean) {
+        selectedThreadIds.toList().forEach { setConversationPinned(it, pinned) }
+        selectedThreadIds.clear()
+        isSelectionMode = false
+    }
+
     /**
      * Deletes the selection through the same undo window as a single conversation, so the batch
      * is one undoable action instead of an exception to the rule.

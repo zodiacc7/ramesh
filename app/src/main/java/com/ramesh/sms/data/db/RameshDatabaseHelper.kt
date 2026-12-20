@@ -11,6 +11,8 @@ import android.telephony.SubscriptionManager
 import com.ramesh.sms.data.model.ConversationThread
 import com.ramesh.sms.data.model.FilterAction
 import com.ramesh.sms.data.model.FilterRule
+import com.ramesh.sms.data.model.GroupWord
+import com.ramesh.sms.data.model.WordScope
 import com.ramesh.sms.data.model.PredefinedRules
 import com.ramesh.sms.data.model.PreferredSimMode
 import com.ramesh.sms.data.model.RuleCategory
@@ -75,7 +77,8 @@ class RameshDatabaseHelper private constructor(context: Context) :
                 is_blocked INTEGER NOT NULL DEFAULT 0,
                 notes TEXT,
                 updated_at INTEGER NOT NULL,
-                preferred_sub_id INTEGER NOT NULL DEFAULT -1
+                preferred_sub_id INTEGER NOT NULL DEFAULT -1,
+                is_whitelisted INTEGER NOT NULL DEFAULT 0
             )
             """.trimIndent()
         )
@@ -230,6 +233,13 @@ class RameshDatabaseHelper private constructor(context: Context) :
             }
             migrate("cached_threads.new_spam_count") {
                 db.execSQL("ALTER TABLE cached_threads ADD COLUMN new_spam_count INTEGER NOT NULL DEFAULT 0")
+            }
+        }
+        if (oldVersion < 9) {
+            // A whitelisted sender is never blocked or hidden, whatever the rules say. It is a flag
+            // of its own, not a sender action, so the stored action keeps its meaning.
+            migrate("sender_preferences.is_whitelisted") {
+                db.execSQL("ALTER TABLE sender_preferences ADD COLUMN is_whitelisted INTEGER NOT NULL DEFAULT 0")
             }
         }
         if (oldVersion < 8) {
@@ -642,6 +652,7 @@ class RameshDatabaseHelper private constructor(context: Context) :
             put("notes", pref.notes)
             put("updated_at", System.currentTimeMillis())
             put("preferred_sub_id", pref.preferredSubId)
+            put("is_whitelisted", if (pref.isWhitelisted) 1 else 0)
         }
         writableDatabase.insertWithOnConflict(
             "sender_preferences",
@@ -1256,10 +1267,8 @@ class RameshDatabaseHelper private constructor(context: Context) :
             row.id to RuleGroup(
                 id = row.id,
                 name = row.name,
-                allow = members.filter { it.startsWith(GROUP_ALLOW_PREFIX) }
-                    .map { it.removePrefix(GROUP_ALLOW_PREFIX) }.toSet(),
-                deny = members.filter { it.startsWith(GROUP_DENY_PREFIX) }
-                    .map { it.removePrefix(GROUP_DENY_PREFIX) }.toSet()
+                allow = members.mapNotNull { parseGroupWord(it, GROUP_ALLOW_KIND) }.toSet(),
+                deny = members.mapNotNull { parseGroupWord(it, GROUP_DENY_KIND) }.toSet()
             )
         }
 
@@ -1309,8 +1318,8 @@ class RameshDatabaseHelper private constructor(context: Context) :
     /** Creates a rule group with its allow and deny words. Groups are not shown in the strip. */
     suspend fun createGroup(
         name: String,
-        allow: Collection<String>,
-        deny: Collection<String>
+        allow: Collection<GroupWord>,
+        deny: Collection<GroupWord>
     ): Long {
         val id = createTab(name)
         if (id > 0L) setGroupWords(id, allow, deny)
@@ -1320,22 +1329,22 @@ class RameshDatabaseHelper private constructor(context: Context) :
     /** Replaces the allow and deny words of a rule group. */
     suspend fun setGroupWords(
         groupId: Long,
-        allow: Collection<String>,
-        deny: Collection<String>
+        allow: Collection<GroupWord>,
+        deny: Collection<GroupWord>
     ): Boolean = withContext(Dispatchers.IO) {
-        val allowWords = allow.map { it.trim() }.filter { it.isNotBlank() }.distinct()
-        val denyWords = deny.map { it.trim() }.filter { it.isNotBlank() }.distinct()
+        val allowWords = allow.map { it.copy(text = it.text.trim()) }.filter { it.text.isNotBlank() }.distinct()
+        val denyWords = deny.map { it.copy(text = it.text.trim()) }.filter { it.text.isNotBlank() }.distinct()
         val db = writableDatabase
         db.beginTransaction()
         try {
             db.execSQL(
                 "DELETE FROM sender_tab_members WHERE tab_id = ? AND " +
                     "(address LIKE ? OR address LIKE ? OR address = ?)",
-                arrayOf(groupId.toString(), GROUP_ALLOW_PREFIX + "%", GROUP_DENY_PREFIX + "%", GROUP_MARK)
+                arrayOf(groupId.toString(), "~a%", "~d%", GROUP_MARK)
             )
             insertMember(db, groupId, GROUP_MARK)
-            allowWords.forEach { insertMember(db, groupId, GROUP_ALLOW_PREFIX + it) }
-            denyWords.forEach { insertMember(db, groupId, GROUP_DENY_PREFIX + it) }
+            allowWords.forEach { insertMember(db, groupId, encodeGroupWord(GROUP_ALLOW_KIND, it)) }
+            denyWords.forEach { insertMember(db, groupId, encodeGroupWord(GROUP_DENY_KIND, it)) }
             db.setTransactionSuccessful()
         } finally {
             db.endTransaction()
@@ -1661,7 +1670,7 @@ class RameshDatabaseHelper private constructor(context: Context) :
             if (groupId <= 0L) return
             insertMember(db, groupId, GROUP_MARK)
             for (keyword in DEFAULT_GROUP_KEYWORDS) {
-                insertMember(db, groupId, GROUP_ALLOW_PREFIX + keyword)
+                insertMember(db, groupId, encodeGroupWord(GROUP_ALLOW_KIND, GroupWord(keyword)))
             }
         } catch (e: SQLiteException) {
             Log.w(TAG, "Could not seed the default group", e)
@@ -1786,6 +1795,7 @@ class RameshDatabaseHelper private constructor(context: Context) :
         val notes = cursor.getColumnIndexOrThrow("notes")
         val updatedAt = cursor.getColumnIndexOrThrow("updated_at")
         val preferredSubId = cursor.getColumnIndex("preferred_sub_id")
+        val isWhitelisted = cursor.getColumnIndex("is_whitelisted")
     }
 
     private fun readSenderPreference(cursor: Cursor, idx: SenderPreferenceIndices): SenderPreference {
@@ -1806,7 +1816,9 @@ class RameshDatabaseHelper private constructor(context: Context) :
             isBlocked = cursor.getInt(idx.isBlocked) == 1,
             notes = cursor.getString(idx.notes) ?: "",
             updatedAt = cursor.getLong(idx.updatedAt),
-            preferredSubId = preferredSubId
+            preferredSubId = preferredSubId,
+            isWhitelisted = idx.isWhitelisted >= 0 && !cursor.isNull(idx.isWhitelisted) &&
+                cursor.getInt(idx.isWhitelisted) == 1
         )
     }
 
@@ -1958,7 +1970,7 @@ class RameshDatabaseHelper private constructor(context: Context) :
     companion object {
         private const val TAG = "RameshDatabaseHelper"
         private const val DATABASE_NAME = "ramesh_filters.db"
-        private const val DATABASE_VERSION = 8
+        private const val DATABASE_VERSION = 9
 
         /** Prefix marking a `sender_tab_members` row as a group keyword instead of a sender. */
         private const val TAB_KEYWORD_PREFIX = "kw:"
@@ -1968,8 +1980,28 @@ class RameshDatabaseHelper private constructor(context: Context) :
         // can always be told apart from the rest.
         private const val RESERVED_PREFIX = "~"
         private const val GROUP_MARK = "~g"
-        private const val GROUP_ALLOW_PREFIX = "~a:"
-        private const val GROUP_DENY_PREFIX = "~d:"
+        private const val GROUP_ALLOW_KIND = 'a'
+        private const val GROUP_DENY_KIND = 'd'
+
+        /**
+         * Stored as `~a:text` (any field, the original form), or `~a<scope>:text` for a word
+         * limited to one field, where scope is `n` (number), `c` (contact name) or `m` (message).
+         */
+        private fun encodeGroupWord(kind: Char, word: GroupWord): String {
+            val code = if (word.scope == WordScope.ANY) "" else word.scope.code
+            return "~$kind$code:${word.text}"
+        }
+
+        /** Reads a stored group word of [kind]; returns null for any other member. */
+        private fun parseGroupWord(member: String, kind: Char): GroupWord? {
+            val prefix = "~$kind"
+            if (!member.startsWith(prefix)) return null
+            val rest = member.substring(prefix.length)
+            val colon = rest.indexOf(':')
+            if (colon < 0) return null
+            val scope = if (colon == 0) WordScope.ANY else WordScope.fromCode(rest.substring(0, colon)) ?: return null
+            return GroupWord(text = rest.substring(colon + 1), scope = scope)
+        }
         private const val GROUP_USE_PREFIX = "~u:"
 
         private const val DEFAULT_GROUP_NAME_EN = "Bank"

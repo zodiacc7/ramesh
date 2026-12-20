@@ -72,6 +72,8 @@ data class ChatUiState(
     val pendingSendSecondsLeft: Int = 0,
     /** Length of the delay the queued send is waiting out; the composer fills over it. */
     val pendingSendTotalSeconds: Int = 0,
+    /** When the queued send started waiting (epoch ms); the composer's fill runs from this moment. */
+    val pendingSendStartedAt: Long = 0L,
     val pendingSendText: String? = null,
     /** Messages hidden while they wait out the undo window before being deleted for real. */
     val pendingDeleteIds: Set<Long> = emptySet(),
@@ -512,25 +514,29 @@ class ChatViewModel(
             return
         }
 
+        val startedAt = System.currentTimeMillis()
         pendingSendJob = viewModelScope.launch {
             try {
                 for (remaining in delaySeconds downTo 1) {
                     _uiState.value = _uiState.value.copy(
                         pendingSendText = text,
                         pendingSendSecondsLeft = remaining,
-                        pendingSendTotalSeconds = delaySeconds
+                        pendingSendTotalSeconds = delaySeconds,
+                        pendingSendStartedAt = startedAt
                     )
                     delay(1_000L)
                 }
                 _uiState.value = _uiState.value.copy(
                     pendingSendText = null,
-                    pendingSendSecondsLeft = 0
+                    pendingSendSecondsLeft = 0,
+                    pendingSendStartedAt = 0L
                 )
                 dispatchMessage(text, onComplete)
             } catch (cancelled: CancellationException) {
                 _uiState.value = _uiState.value.copy(
                     pendingSendText = null,
-                    pendingSendSecondsLeft = 0
+                    pendingSendSecondsLeft = 0,
+                    pendingSendStartedAt = 0L
                 )
                 throw cancelled
             }
@@ -542,7 +548,11 @@ class ChatViewModel(
         val queued = _uiState.value.pendingSendText
         pendingSendJob?.cancel()
         pendingSendJob = null
-        _uiState.value = _uiState.value.copy(pendingSendText = null, pendingSendSecondsLeft = 0)
+        _uiState.value = _uiState.value.copy(
+            pendingSendText = null,
+            pendingSendSecondsLeft = 0,
+            pendingSendStartedAt = 0L
+        )
         return queued
     }
 
@@ -691,7 +701,11 @@ class ChatViewModel(
         onComplete(targetIds.size)
     }
 
-    fun updateSenderDefaultAction(action: FilterAction) {
+    /**
+     * Applies one of the four contact choices: auto detect (NORMAL, not whitelisted), whitelist
+     * (NORMAL, whitelisted), silent or spam. Whitelisting clears any block, so the two never disagree.
+     */
+    fun updateSenderDefaultAction(action: FilterAction, whitelisted: Boolean = false) {
         viewModelScope.launch {
             val currentPref = _uiState.value.senderPreference ?: SenderPreference(
                 address = initialAddress,
@@ -699,7 +713,8 @@ class ChatViewModel(
             )
             val updated = currentPref.copy(
                 defaultAction = action,
-                isBlocked = action == FilterAction.SPAM
+                isBlocked = action == FilterAction.SPAM && !whitelisted,
+                isWhitelisted = whitelisted
             )
             dbHelper.saveSenderPreference(updated)
             _uiState.value = _uiState.value.copy(senderPreference = updated)

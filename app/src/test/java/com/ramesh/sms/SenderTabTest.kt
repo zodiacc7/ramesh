@@ -8,6 +8,8 @@ import com.ramesh.sms.data.util.badgeCountForTab
 import com.ramesh.sms.data.util.countableThreadsForTab
 import com.ramesh.sms.data.util.visibleThreadsForTab
 import com.ramesh.sms.ui.components.isThreadInTab
+import com.ramesh.sms.data.model.GroupWord
+import com.ramesh.sms.data.model.WordScope
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -288,26 +290,56 @@ class SenderTabTest {
         val group = com.ramesh.sms.data.model.RuleGroup(
             id = 20L,
             name = "Bank",
-            allow = setOf("بانک", "bank"),
-            deny = setOf("تبلیغ")
+            allow = setOf(GroupWord("بانک"), GroupWord("bank")),
+            deny = setOf(GroupWord("تبلیغ"))
         )
-        assertTrue(group.accepts(listOf("Bank Melli", "1000", "hello")))
-        assertFalse(group.accepts(listOf("Shop", "1000", "hello")))
-        assertFalse(group.accepts(listOf("Bank", "1000", "تبلیغ بانک")))
+        assertTrue(group.accepts(contactName = "Bank Melli", address = "1000", snippet = "hello"))
+        assertFalse(group.accepts(contactName = "Shop", address = "1000", snippet = "hello"))
+        assertFalse(group.accepts(contactName = "Bank", address = "1000", snippet = "تبلیغ بانک"))
     }
 
     @Test
     fun ruleGroupWithEmptyAllowListAcceptsEverythingButDeny() {
-        val group = com.ramesh.sms.data.model.RuleGroup(id = 21L, name = "Not spam", deny = setOf("spam"))
-        assertTrue(group.accepts(listOf("Shop", "1000", "hello")))
-        assertFalse(group.accepts(listOf("Shop", "1000", "SPAM offer")))
+        val group = com.ramesh.sms.data.model.RuleGroup(
+            id = 21L,
+            name = "Not spam",
+            deny = setOf(GroupWord("spam"))
+        )
+        assertTrue(group.accepts(contactName = "Shop", address = "1000", snippet = "hello"))
+        assertFalse(group.accepts(contactName = "Shop", address = "1000", snippet = "SPAM offer"))
     }
 
     @Test
     fun aTabNarrowedByAGroupOnlyKeepsWhatTheGroupAccepts() {
-        val group = com.ramesh.sms.data.model.RuleGroup(id = 22L, name = "Bank", allow = setOf("bank"))
+        val group = com.ramesh.sms.data.model.RuleGroup(
+            id = 22L,
+            name = "Bank",
+            allow = setOf(GroupWord("bank"))
+        )
         val tab = SenderTab(id = 23L, name = "Money", groups = listOf(group))
         assertTrue(isThreadInTab(dummyThread(1L, "09121234567", contactName = "Bank X"), tab))
         assertFalse(isThreadInTab(dummyThread(2L, "09121234567", contactName = "Pizza"), tab))
+    }
+
+    @Test
+    fun aScopedGroupWordOnlyLooksAtItsOwnField() {
+        // "بانک" in the message text must not put a conversation into a group that is limited to
+        // contact names; the same word in the saved name still does.
+        val byContact = com.ramesh.sms.data.model.RuleGroup(
+            id = 24L,
+            name = "Bank by name",
+            allow = setOf(GroupWord("بانک", WordScope.CONTACT))
+        )
+        assertTrue(byContact.accepts(contactName = "بانک ملی", address = "1000", snippet = "hi"))
+        assertFalse(byContact.accepts(contactName = "Shop", address = "1000", snippet = "بانک"))
+        assertFalse(byContact.accepts(contactName = null, address = "1000", snippet = "بانک"))
+
+        val byNumber = com.ramesh.sms.data.model.RuleGroup(
+            id = 25L,
+            name = "Number",
+            deny = setOf(GroupWord("9812", WordScope.NUMBER))
+        )
+        assertFalse(byNumber.accepts(contactName = "Shop", address = "9812345", snippet = "hi"))
+        assertTrue(byNumber.accepts(contactName = "Shop", address = "1000", snippet = "9812"))
     }
 }

@@ -23,6 +23,7 @@ import androidx.compose.material.icons.filled.Label
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.NotificationsOff
 import androidx.compose.material.icons.filled.Shield
+import androidx.compose.material.icons.filled.VerifiedUser
 import androidx.compose.material.icons.filled.SimCard
 import androidx.compose.material.icons.outlined.PersonAdd
 import androidx.compose.ui.platform.LocalContext
@@ -95,7 +96,7 @@ fun ParticipantSettingsSheet(
     senderTabIds: Set<Long> = emptySet(),
     availableSims: List<SimInfo> = emptyList(),
     onDismiss: () -> Unit,
-    onUpdateAction: (FilterAction) -> Unit,
+    onUpdateAction: (FilterAction, Boolean) -> Unit,
     onUpdatePreferredSim: (Int) -> Unit = {},
     onAddSenderRule: (pattern: String, isRegex: Boolean, action: FilterAction, name: String) -> Unit,
     onToggleTab: (tabId: Long, enable: Boolean) -> Unit = { _, _ -> },
@@ -173,8 +174,12 @@ fun ParticipantSettingsSheet(
             Spacer(modifier = Modifier.height(8.dp))
 
             val currentAction = senderPreference?.defaultAction ?: FilterAction.NORMAL
+            val whitelisted = senderPreference?.isWhitelisted == true
             val darkTheme = isSystemInDarkTheme()
+            val dividerColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.3f)
 
+            // Auto detect is the default: the filter rules decide, exactly as for any other sender.
+            // Whitelist is the only choice that overrides every rule.
             Card(
                 colors = CardDefaults.cardColors(
                     containerColor = MaterialTheme.colorScheme.surface
@@ -184,44 +189,59 @@ fun ParticipantSettingsSheet(
             ) {
                 Column(modifier = Modifier.padding(6.dp)) {
                     ActionOptionRow(
-                        title = "Normal Notifications",
-                        subtitle = "Play sound, vibrate, and show alert banners",
+                        title = "Auto detect",
+                        subtitle = "Filter rules decide, as for any other sender",
                         icon = Icons.Default.Notifications,
-                        selected = currentAction == FilterAction.NORMAL,
+                        selected = !whitelisted && currentAction == FilterAction.NORMAL,
                         selectedContainerColor = if (darkTheme) SuccessContainerDark else SuccessContainerLight,
                         selectedContentColor = if (darkTheme) OnSuccessContainerDark else OnSuccessContainerLight,
                         selectedIconTint = if (darkTheme) SuccessDark else SuccessLight,
-                        onClick = { onUpdateAction(FilterAction.NORMAL) }
+                        onClick = { onUpdateAction(FilterAction.NORMAL, false) }
                     )
                     HorizontalDivider(
                         modifier = Modifier.padding(horizontal = 12.dp),
                         thickness = 0.5.dp,
-                        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.3f)
+                        color = dividerColor
+                    )
+                    ActionOptionRow(
+                        title = "Whitelist",
+                        subtitle = "Never blocked or hidden, whatever the rules say",
+                        icon = Icons.Default.VerifiedUser,
+                        selected = whitelisted,
+                        selectedContainerColor = if (darkTheme) SuccessContainerDark else SuccessContainerLight,
+                        selectedContentColor = if (darkTheme) OnSuccessContainerDark else OnSuccessContainerLight,
+                        selectedIconTint = if (darkTheme) SuccessDark else SuccessLight,
+                        onClick = { onUpdateAction(FilterAction.NORMAL, true) }
+                    )
+                    HorizontalDivider(
+                        modifier = Modifier.padding(horizontal = 12.dp),
+                        thickness = 0.5.dp,
+                        color = dividerColor
                     )
                     ActionOptionRow(
                         title = "Silent (Mute)",
                         subtitle = "Deliver quietly in conversation without alerts",
                         icon = Icons.Default.NotificationsOff,
-                        selected = currentAction == FilterAction.SILENT,
+                        selected = !whitelisted && currentAction == FilterAction.SILENT,
                         selectedContainerColor = if (darkTheme) SilentDark else SilentLight,
                         selectedContentColor = if (darkTheme) SilentOnDark else SilentOnLight,
                         selectedIconTint = if (darkTheme) SilentOnDark else SilentOnLight,
-                        onClick = { onUpdateAction(FilterAction.SILENT) }
+                        onClick = { onUpdateAction(FilterAction.SILENT, false) }
                     )
                     HorizontalDivider(
                         modifier = Modifier.padding(horizontal = 12.dp),
                         thickness = 0.5.dp,
-                        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.3f)
+                        color = dividerColor
                     )
                     ActionOptionRow(
                         title = "Spam / Auto-Hide",
                         subtitle = "Suppress notifications and collapse behind reveal pill",
                         icon = Icons.Default.Shield,
-                        selected = currentAction == FilterAction.SPAM,
+                        selected = !whitelisted && currentAction == FilterAction.SPAM,
                         selectedContainerColor = MaterialTheme.colorScheme.errorContainer,
                         selectedContentColor = MaterialTheme.colorScheme.onErrorContainer,
                         selectedIconTint = MaterialTheme.colorScheme.error,
-                        onClick = { onUpdateAction(FilterAction.SPAM) }
+                        onClick = { onUpdateAction(FilterAction.SPAM, false) }
                     )
                 }
             }
