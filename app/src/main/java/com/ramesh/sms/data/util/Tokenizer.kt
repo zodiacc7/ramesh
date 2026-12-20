@@ -122,7 +122,23 @@ object Tokenizer {
         // "مبلغ2563320", "30روزه" - and never a code. This is a rule, not a list of currency
         // words: a unit spelled with the Arabic yeh ("ريال") or any word not in a list is caught
         // the same way.
-        if (hasNonAsciiLetter(code) && letters > 0) return null
+        if (hasNonAsciiLetter(code) && letters > 0) {
+            // The one exception: a word in front of a long digit run and nothing after it
+            // ("مرسوله123456789789665552215452", a shipment number with its label glued on). The
+            // number is the code, so only it is copied. A unit after the digits, or a short run,
+            // keeps the whole token as text.
+            val digitStart = code.indexOfFirst { it.isDigit() }
+            if (digitStart <= 0) return null
+            if (!code.substring(0, digitStart).all { it.isLetter() }) return null
+            val digitRun = code.substring(digitStart).takeWhile { it.isDigit() }
+            if (digitRun.length < DIGIT_RUN || digitStart + digitRun.length != code.length) return null
+            return MessageToken(
+                codeStart + digitStart,
+                codeStart + digitStart + digitRun.length,
+                TokenKind.EMBEDDED,
+                digitRun
+            )
+        }
 
         // Letters plus a real run of digits: the whole token belongs together, dashes included -
         // but only when the token starts like a code.

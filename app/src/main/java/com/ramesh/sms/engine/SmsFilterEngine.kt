@@ -94,7 +94,29 @@ class SmsFilterEngine(
                 }
             }
 
-            // 2. OTP and banking-code allowlist presets: these outrank a block on purpose.
+            // 2. Whitelisted sender: nothing that follows (block, spam tier, rules) can touch it.
+            if (senderPreference?.isWhitelisted == true) {
+                return FilterResult(
+                    action = FilterAction.NORMAL,
+                    matchedRuleName = "Contact Setting (Whitelist)",
+                    matchedPattern = normalizedSender,
+                    isAllowlisted = true
+                )
+            }
+
+            // 3. Blocked sender (Spam choice): it wins over the OTP and service presets below. The
+            // conversation view already shows a blocked sender as spam, so the notification and the
+            // stored verdict must agree with it. Explicit sender allow rules (1) and the whitelist (2) come first.
+            if (senderPreference?.isBlocked == true) {
+                return FilterResult(
+                    action = FilterAction.SPAM,
+                    matchedRuleName = "Sender Blocked",
+                    matchedPattern = normalizedSender,
+                    isSenderBlocked = true
+                )
+            }
+
+            // 4. OTP and banking-code allowlist presets.
             for (compiled in prepared.globalAllowOtp) {
                 if (matchesRule(compiled, sanitizedSender, normalizedSender, normalizedBody)) {
                     return FilterResult(
@@ -106,28 +128,7 @@ class SmsFilterEngine(
                 }
             }
 
-            // 2b. Whitelisted sender: nothing that follows (block, spam tier, rules) can touch it.
-            if (senderPreference?.isWhitelisted == true) {
-                return FilterResult(
-                    action = FilterAction.NORMAL,
-                    matchedRuleName = "Contact Setting (Whitelist)",
-                    matchedPattern = normalizedSender,
-                    isAllowlisted = true
-                )
-            }
-
-            // 3. Check Sender Preference / Block status
-            if (senderPreference?.isBlocked == true) {
-                return FilterResult(
-                    action = FilterAction.SPAM,
-                    matchedRuleName = "Sender Blocked",
-                    matchedPattern = normalizedSender,
-                    isSenderBlocked = true
-                )
-            }
-
-            // 4. Service-notice allowlist presets. These sit *below* the block on purpose: a sender
-            // the user blocked must stay blocked even when a word like `مرسوله` shows up.
+            // 4b. Service-notice allowlist presets (a blocked sender never reaches this step).
             for (compiled in prepared.globalAllowService) {
                 if (matchesRule(compiled, sanitizedSender, normalizedSender, normalizedBody)) {
                     return FilterResult(

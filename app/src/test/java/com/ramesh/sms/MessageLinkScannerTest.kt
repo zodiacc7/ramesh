@@ -357,6 +357,13 @@ class MessageLinkScannerTest {
     }
 
     @Test
+    fun `a long number glued to a Persian word is copied as the number alone`() {
+        val found = spans("مرسوله123456789789665552215452").single()
+        assertEquals(MessageSpan.Kind.CODE, found.kind)
+        assertEquals("123456789789665552215452", found.value)
+    }
+
+    @Test
     fun `a long tracking number is still a code and a mobile number is still a number`() {
         assertEquals(
             MessageSpan.Kind.CODE,

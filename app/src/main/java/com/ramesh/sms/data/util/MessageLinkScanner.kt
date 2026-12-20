@@ -190,7 +190,11 @@ object MessageLinkScanner {
             if (token.kind == TokenKind.PLAIN) continue
             if (claims(claimed, token.start until token.end)) continue
             // "لغو11" is a word with a count on it, not a code; a code never starts inside a word.
-            if (gluedToLetter(searchable, token.start)) continue
+            // The exception is a long digit run after a Persian word ("مرسوله123456789789…"): the
+            // number is the code even though a letter touches it.
+            val numberAfterWord = token.kind == TokenKind.EMBEDDED &&
+                token.value.length >= 9 && token.value.all { it.isDigit() }
+            if (gluedToLetter(searchable, token.start) && !numberAfterWord) continue
             // "2563320تومان" is an amount; a number followed by a unit is never a code.
             if (followedByUnit(searchable, token.end)) continue
             spans.add(MessageSpan(token.start, token.end, MessageSpan.Kind.CODE, token.value))

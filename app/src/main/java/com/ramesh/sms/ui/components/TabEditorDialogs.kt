@@ -16,20 +16,11 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material.icons.filled.DeleteOutline
-import androidx.compose.material.icons.filled.Edit
-import androidx.compose.material.icons.filled.ExpandLess
-import androidx.compose.material.icons.filled.ExpandMore
-import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
@@ -99,7 +90,6 @@ fun TabEditorDialog(
         mutableStateOf(initialTab?.negatedGroupIds ?: emptySet<Long>())
     }
     // Which group row is open; an open row shows its other settings (the "Not" choice).
-    var expandedGroupId by remember(stableKey) { mutableStateOf<Long?>(null) }
 
     val senders = remember(allThreads) {
         allThreads.distinctBy { PhoneNumberKeys.canonical(it.address) }
@@ -219,71 +209,40 @@ fun TabEditorDialog(
                         }
                     )
                 }
-                // Rule groups from Filter Studio sit in the same row of choices. Each selected one
-                // narrows the tab, the same way Spam or Contacts does.
+                // Rule groups from Filter Studio sit in the same row of choices. One tap selects a
+                // group; a second tap turns it red as "Not <group>" (every conversation except the
+                // group's); a third tap clears it.
                 if (groups.isNotEmpty()) {
                     Spacer(modifier = Modifier.height(6.dp))
-                    Column(modifier = Modifier.fillMaxWidth()) {
+                    Row(
+                        modifier = Modifier.horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
                         groups.forEach { group ->
-                            val included = group.id in selectedGroups
-                            val expanded = expandedGroupId == group.id
-                            // A tree row: the name and a checkbox; opening it shows the group's other
-                            // settings, which for now is the "Not" choice.
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .clickable {
-                                        expandedGroupId = if (expanded) null else group.id
-                                    }
-                            ) {
-                                Checkbox(
-                                    checked = included,
-                                    onCheckedChange = { checked ->
-                                        if (checked) {
-                                            selectedGroups = selectedGroups + group.id
-                                        } else {
-                                            selectedGroups = selectedGroups - group.id
+                            val negated = group.id in negatedGroups
+                            GroupEditorChip(
+                                label = if (negated) {
+                                    stringResource(R.string.tab_group_not, group.name)
+                                } else {
+                                    group.name
+                                },
+                                selected = group.id in selectedGroups,
+                                negated = negated,
+                                onClick = {
+                                    when {
+                                        negated -> {
                                             negatedGroups = negatedGroups - group.id
+                                            selectedGroups = selectedGroups - group.id
+                                        }
+                                        group.id in selectedGroups -> {
+                                            negatedGroups = negatedGroups + group.id
+                                        }
+                                        else -> {
+                                            selectedGroups = selectedGroups + group.id
                                         }
                                     }
-                                )
-                                Text(
-                                    text = group.name,
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    fontWeight = if (included) FontWeight.Bold else FontWeight.Normal,
-                                    modifier = Modifier.weight(1f)
-                                )
-                                Icon(
-                                    imageVector = if (expanded) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
-                                    contentDescription = null,
-                                    tint = MaterialTheme.colorScheme.outline
-                                )
-                            }
-                            if (expanded) {
-                                Row(
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .padding(start = 28.dp)
-                                ) {
-                                    Checkbox(
-                                        checked = group.id in negatedGroups,
-                                        onCheckedChange = { checked ->
-                                            if (checked) {
-                                                negatedGroups = negatedGroups + group.id
-                                                selectedGroups = selectedGroups + group.id
-                                            } else {
-                                                negatedGroups = negatedGroups - group.id
-                                            }
-                                        }
-                                    )
-                                    Text(
-                                        text = stringResource(R.string.tab_group_not, group.name),
-                                        style = MaterialTheme.typography.bodyMedium
-                                    )
                                 }
-                            }
+                            )
                         }
                     }
                 }
@@ -417,6 +376,28 @@ private fun androidx.compose.runtime.snapshots.SnapshotStateMap<String, Boolean>
     value: Boolean
 ) {
     for (key in keys.toList()) this[key] = value
+}
+
+@Composable
+private fun GroupEditorChip(label: String, selected: Boolean, negated: Boolean, onClick: () -> Unit) {
+    FilterChip(
+        selected = selected,
+        onClick = onClick,
+        label = { Text(label) },
+        shape = PillShape,
+        colors = FilterChipDefaults.filterChipColors(
+            selectedContainerColor = if (negated) {
+                MaterialTheme.colorScheme.error
+            } else {
+                MaterialTheme.colorScheme.primaryContainer
+            },
+            selectedLabelColor = if (negated) {
+                MaterialTheme.colorScheme.onError
+            } else {
+                MaterialTheme.colorScheme.onPrimaryContainer
+            }
+        )
+    )
 }
 
 @Composable
