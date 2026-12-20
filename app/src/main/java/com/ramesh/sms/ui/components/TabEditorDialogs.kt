@@ -21,6 +21,8 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.DeleteOutline
 import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.ExpandLess
+import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -75,7 +77,13 @@ fun TabEditorDialog(
     allThreads: List<ConversationThread>,
     groups: List<RuleGroup>,
     onDismiss: () -> Unit,
-    onSave: (name: String, addresses: List<String>, filterMask: Int, groupIds: List<Long>) -> Unit
+    onSave: (
+        name: String,
+        addresses: List<String>,
+        filterMask: Int,
+        groupIds: List<Long>,
+        negatedGroupIds: List<Long>
+    ) -> Unit
 ) {
     // Keyed on the tab id only, so background refreshes of the inbox never reset what the
     // user has typed or toggled in the dialog.
@@ -87,6 +95,11 @@ fun TabEditorDialog(
     var selectedGroups by remember(stableKey) {
         mutableStateOf(initialTab?.groups?.map { it.id }?.toSet() ?: emptySet<Long>())
     }
+    var negatedGroups by remember(stableKey) {
+        mutableStateOf(initialTab?.negatedGroupIds ?: emptySet<Long>())
+    }
+    // Which group row is open; an open row shows its other settings (the "Not" choice).
+    var expandedGroupId by remember(stableKey) { mutableStateOf<Long?>(null) }
 
     val senders = remember(allThreads) {
         allThreads.distinctBy { PhoneNumberKeys.canonical(it.address) }
@@ -210,22 +223,67 @@ fun TabEditorDialog(
                 // narrows the tab, the same way Spam or Contacts does.
                 if (groups.isNotEmpty()) {
                     Spacer(modifier = Modifier.height(6.dp))
-                    Row(
-                        modifier = Modifier.horizontalScroll(rememberScrollState()),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
+                    Column(modifier = Modifier.fillMaxWidth()) {
                         groups.forEach { group ->
-                            EditorChip(
-                                label = group.name,
-                                selected = group.id in selectedGroups,
-                                onClick = {
-                                    selectedGroups = if (group.id in selectedGroups) {
-                                        selectedGroups - group.id
-                                    } else {
-                                        selectedGroups + group.id
+                            val included = group.id in selectedGroups
+                            val expanded = expandedGroupId == group.id
+                            // A tree row: the name and a checkbox; opening it shows the group's other
+                            // settings, which for now is the "Not" choice.
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clickable {
+                                        expandedGroupId = if (expanded) null else group.id
                                     }
+                            ) {
+                                Checkbox(
+                                    checked = included,
+                                    onCheckedChange = { checked ->
+                                        if (checked) {
+                                            selectedGroups = selectedGroups + group.id
+                                        } else {
+                                            selectedGroups = selectedGroups - group.id
+                                            negatedGroups = negatedGroups - group.id
+                                        }
+                                    }
+                                )
+                                Text(
+                                    text = group.name,
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    fontWeight = if (included) FontWeight.Bold else FontWeight.Normal,
+                                    modifier = Modifier.weight(1f)
+                                )
+                                Icon(
+                                    imageVector = if (expanded) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.outline
+                                )
+                            }
+                            if (expanded) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(start = 28.dp)
+                                ) {
+                                    Checkbox(
+                                        checked = group.id in negatedGroups,
+                                        onCheckedChange = { checked ->
+                                            if (checked) {
+                                                negatedGroups = negatedGroups + group.id
+                                                selectedGroups = selectedGroups + group.id
+                                            } else {
+                                                negatedGroups = negatedGroups - group.id
+                                            }
+                                        }
+                                    )
+                                    Text(
+                                        text = stringResource(R.string.tab_group_not, group.name),
+                                        style = MaterialTheme.typography.bodyMedium
+                                    )
                                 }
-                            )
+                            }
                         }
                     }
                 }
@@ -325,7 +383,13 @@ fun TabEditorDialog(
                                 selection = selection,
                                 existing = initialTab?.senderAddresses.orEmpty()
                             )
-                            onSave(name.trim(), addresses, mask, selectedGroups.toList())
+                            onSave(
+                                name.trim(),
+                                addresses,
+                                mask,
+                                selectedGroups.toList(),
+                                negatedGroups.filter { it in selectedGroups }
+                            )
                         },
                         enabled = canSave
                     ) {

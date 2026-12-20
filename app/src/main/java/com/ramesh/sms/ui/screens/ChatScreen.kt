@@ -20,6 +20,7 @@ import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
@@ -613,6 +614,18 @@ fun ChatScreen(
                                 .clip(InputBarShape)
                         ) {
                         if (isHeldForSend) {
+                            // The whole box shape is always drawn, so the fill grows inside a complete
+                            // outline instead of starting as a lone rounded sliver.
+                            Box(
+                                modifier = Modifier
+                                    .matchParentSize()
+                                    .border(
+                                        width = 1.dp,
+                                        color = MaterialTheme.colorScheme.primary.copy(alpha = 0.35f),
+                                        shape = InputBarShape
+                                    )
+                                    .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.08f))
+                            )
                             // Always left to right, whatever the text direction of the message: the
                             // fill is the clock, and a clock does not run backwards for Persian.
                             CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {

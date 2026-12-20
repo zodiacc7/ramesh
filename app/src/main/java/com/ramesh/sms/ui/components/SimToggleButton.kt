@@ -104,7 +104,7 @@ fun SimToggleButton(
             Box(
                 contentAlignment = Alignment.Center,
                 modifier = Modifier
-                    .size(width = 24.dp, height = 30.dp)
+                    .size(width = 19.dp, height = 24.dp)
                     .clip(SimCardShape)
                     .background(tint)
             ) {
@@ -117,10 +117,10 @@ fun SimToggleButton(
                 ) { targetSlot ->
                     Text(
                         text = "$targetSlot",
-                        style = MaterialTheme.typography.labelLarge,
+                        style = MaterialTheme.typography.labelSmall,
                         fontWeight = FontWeight.ExtraBold,
                         color = cutoutColor,
-                        fontSize = 15.sp
+                        fontSize = 12.sp
                     )
                 }
             }

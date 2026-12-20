@@ -1719,8 +1719,11 @@ class SmsRepository(
     suspend fun setGroupWords(groupId: Long, allow: Collection<GroupWord>, deny: Collection<GroupWord>): Boolean =
         dbHelper.setGroupWords(groupId, allow, deny)
 
-    suspend fun setTabGroups(tabId: Long, groupIds: Collection<Long>): Boolean =
-        dbHelper.setTabGroups(tabId, groupIds)
+    suspend fun setTabGroups(
+        tabId: Long,
+        groupIds: Collection<Long>,
+        negatedGroupIds: Collection<Long> = emptyList()
+    ): Boolean = dbHelper.setTabGroups(tabId, groupIds, negatedGroupIds)
 
     /**
      * Conversations the user pinned. Local only: the telephony provider has no pin, and a thread
@@ -1730,6 +1733,9 @@ class SmsRepository(
 
     suspend fun setThreadPinned(threadId: Long, pinned: Boolean) =
         dbHelper.setThreadPinned(threadId, pinned)
+
+    suspend fun movePinnedThread(threadId: Long, up: Boolean) =
+        dbHelper.movePinnedThread(threadId, up)
 
     suspend fun createTab(
         name: String,

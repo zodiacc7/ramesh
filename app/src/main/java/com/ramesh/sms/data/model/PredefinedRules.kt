@@ -383,6 +383,19 @@ object PredefinedRules {
                 description = "Blocks nmbr.ir links in any casing, with or without https and any subdomain: nmbr.ir, sh.nmbr.ir/FvJfqA, www.nmbr.ir/..."
             ),
 
+            FilterRule(
+                id = -107,
+                name = "adtrace.io Tracking Links",
+                pattern = "(?i)(https?://)?([a-z0-9-]+\\.)*adtrace\\.io",
+                isRegex = true,
+                action = FilterAction.SPAM,
+                listType = RuleListType.BLOCKLIST,
+                isEnabled = true,
+                isPredefined = true,
+                category = RuleCategory.SPAM_KEYWORD,
+                description = "Blocks adtrace.io tracking links in any casing, with or without https and any subdomain"
+            ),
+
             // ==========================================
             // --- SERVICE ALLOWLIST PRESETS ---
             // ==========================================

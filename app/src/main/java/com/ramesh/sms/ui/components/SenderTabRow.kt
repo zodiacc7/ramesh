@@ -246,7 +246,12 @@ fun SenderTabRow(
                                                 hasReordered = true
                                                 haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                             }
-                                        } else if (draggedIndex > 0) {
+                                        }
+
+                                        // The left neighbour is checked on its own, not as an "else" of the
+                                        // right one: that made a tab that was not last unable to move left.
+                                        // A right swap has already moved this tab, so it is skipped then.
+                                        if (currentTabs[draggedIndex].id == tab.id && draggedIndex > 0) {
                                             val prevTab = currentTabs[draggedIndex - 1]
                                             val prevInfo = items.find { it.key == "tab_${prevTab.id}" }
                                             if (prevInfo != null && draggedCenter < prevInfo.offset + prevInfo.size / 2f) {

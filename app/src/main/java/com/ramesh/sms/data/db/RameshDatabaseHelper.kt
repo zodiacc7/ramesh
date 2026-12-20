@@ -1189,6 +1189,41 @@ class RameshDatabaseHelper private constructor(context: Context) :
         }
     }
 
+    /**
+     * Moves one pinned conversation one place up or down among the pinned ones. Pin order is the
+     * pin time (newest first), so a move swaps the times with the neighbouring pin.
+     */
+    suspend fun movePinnedThread(threadId: Long, up: Boolean) = withContext(Dispatchers.IO) {
+        try {
+            val db = writableDatabase
+            val pins = mutableListOf<Pair<Long, Long>>()
+            db.query(
+                "thread_pins", arrayOf("thread_id", "pinned_at"), null, null, null, null, "pinned_at DESC"
+            ).use { cursor ->
+                while (cursor.moveToNext()) pins.add(cursor.getLong(0) to cursor.getLong(1))
+            }
+            val index = pins.indexOfFirst { it.first == threadId }
+            val other = if (up) index - 1 else index + 1
+            if (index < 0 || other !in pins.indices) return@withContext
+            db.beginTransaction()
+            try {
+                db.execSQL(
+                    "UPDATE thread_pins SET pinned_at = ? WHERE thread_id = ?",
+                    arrayOf<Any>(pins[other].second, threadId)
+                )
+                db.execSQL(
+                    "UPDATE thread_pins SET pinned_at = ? WHERE thread_id = ?",
+                    arrayOf<Any>(pins[index].second, pins[other].first)
+                )
+                db.setTransactionSuccessful()
+            } finally {
+                db.endTransaction()
+            }
+        } catch (e: SQLiteException) {
+            Log.w(TAG, "Could not move pin for thread $threadId", e)
+        }
+    }
+
     suspend fun getAllTabs(): List<SenderTab> = withContext(Dispatchers.IO) {
         readTabsAndGroups().first
     }
@@ -1288,7 +1323,10 @@ class RameshDatabaseHelper private constructor(context: Context) :
                     .toSet(),
                 filterMask = row.mask,
                 groups = members.filter { it.startsWith(GROUP_USE_PREFIX) }
-                    .mapNotNull { groupsById[it.removePrefix(GROUP_USE_PREFIX).toLongOrNull() ?: -1L] }
+                    .mapNotNull { groupsById[it.removePrefix(GROUP_USE_PREFIX).toLongOrNull() ?: -1L] },
+                negatedGroupIds = members.filter { it.startsWith(GROUP_NEGATE_PREFIX) }
+                    .mapNotNull { it.removePrefix(GROUP_NEGATE_PREFIX).toLongOrNull() }
+                    .toSet()
             )
         }
         val groups = rows.filter { it.id in groupIds }.mapNotNull { groupsById[it.id] }
@@ -1354,16 +1392,24 @@ class RameshDatabaseHelper private constructor(context: Context) :
     }
 
     /** Sets which rule groups a tab is narrowed by. */
-    suspend fun setTabGroups(tabId: Long, groupIds: Collection<Long>): Boolean =
+    suspend fun setTabGroups(
+        tabId: Long,
+        groupIds: Collection<Long>,
+        negatedGroupIds: Collection<Long> = emptyList()
+    ): Boolean =
         withContext(Dispatchers.IO) {
             val db = writableDatabase
             db.beginTransaction()
             try {
                 db.execSQL(
-                    "DELETE FROM sender_tab_members WHERE tab_id = ? AND address LIKE ?",
-                    arrayOf(tabId.toString(), GROUP_USE_PREFIX + "%")
+                    "DELETE FROM sender_tab_members WHERE tab_id = ? AND (address LIKE ? OR address LIKE ?)",
+                    arrayOf(tabId.toString(), GROUP_USE_PREFIX + "%", GROUP_NEGATE_PREFIX + "%")
                 )
-                groupIds.distinct().forEach { insertMember(db, tabId, GROUP_USE_PREFIX + it) }
+                val included = groupIds.distinct()
+                included.forEach { insertMember(db, tabId, GROUP_USE_PREFIX + it) }
+                // Only a group that is also included can be negated.
+                negatedGroupIds.distinct().filter { it in included }
+                    .forEach { insertMember(db, tabId, GROUP_NEGATE_PREFIX + it) }
                 db.setTransactionSuccessful()
             } finally {
                 db.endTransaction()
@@ -2003,6 +2049,7 @@ class RameshDatabaseHelper private constructor(context: Context) :
             return GroupWord(text = rest.substring(colon + 1), scope = scope)
         }
         private const val GROUP_USE_PREFIX = "~u:"
+        private const val GROUP_NEGATE_PREFIX = "~x:"
 
         private const val DEFAULT_GROUP_NAME_EN = "Bank"
         private const val DEFAULT_GROUP_NAME_FA = "بانک"
