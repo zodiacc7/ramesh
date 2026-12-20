@@ -534,14 +534,6 @@ fun ConversationsScreen(
                                 }
                             )
                         }
-                        DropdownMenuItem(
-                            text = { Text(stringResource(R.string.inbox_customize)) },
-                            leadingIcon = { Icon(Icons.Default.Tune, contentDescription = null) },
-                            onClick = {
-                                closeMenu()
-                                showCustomizationSheet = true
-                            }
-                        )
                         if (isDebuggable) {
                             DropdownMenuItem(
                                 text = { Text(stringResource(R.string.inbox_test_lab)) },
@@ -1027,10 +1019,11 @@ fun ConversationsScreen(
             TabEditorDialog(
                 initialTab = liveTab,
                 allThreads = state.threads,
+                groups = state.groups,
                 onDismiss = { tabEditorId = null },
-                onSave = { name, addresses, filterMask ->
+                onSave = { name, addresses, filterMask, groupIds ->
                     if (liveTab == null) {
-                        viewModel.createTab(name, addresses, filterMask) {
+                        viewModel.createTab(name, addresses, filterMask, groupIds) {
                             Toast.makeText(
                                 context,
                                 context.getString(R.string.inbox_tab_created, name),
@@ -1038,7 +1031,7 @@ fun ConversationsScreen(
                             ).show()
                         }
                     } else {
-                        viewModel.saveTab(liveTab.id, name, addresses, filterMask)
+                        viewModel.saveTab(liveTab.id, name, addresses, filterMask, groupIds)
                         Toast.makeText(
                             context,
                             context.getString(R.string.inbox_tab_saved, name),
@@ -1227,6 +1220,10 @@ private fun ConversationsTopBar(
                         text = stringResource(R.string.app_name),
                         style = MaterialTheme.typography.titleLarge,
                         fontWeight = FontWeight.ExtraBold,
+                        // Persian letters sit smaller than Latin at the same size; the name is the
+                        // screen's title, so it gets a size that reads from across the room.
+                        fontSize = 28.sp,
+                        lineHeight = 34.sp,
                         color = MaterialTheme.colorScheme.primary
                     )
                     Text(
@@ -1256,6 +1253,7 @@ private fun ConversationsTopBar(
                     }
                 }
 
+                Spacer(modifier = Modifier.width(10.dp))
                 Surface(
                     shape = CircleShape,
                     color = MaterialTheme.colorScheme.surfaceContainerHigh

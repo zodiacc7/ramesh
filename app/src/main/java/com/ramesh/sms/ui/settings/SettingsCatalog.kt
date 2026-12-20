@@ -261,11 +261,6 @@ object SettingsCatalog {
             listOf("persian", "farsi", "english", "زبان", "فارسی")
         ),
         SettingEntry(
-            "show-country-code", SettingsSection.GENERAL, "language",
-            R.string.settings_show_country_code, R.string.settings_show_country_code_sub,
-            listOf("number", "prefix", "+98", "country", "کد کشور", "شماره", "پیش شماره")
-        ),
-        SettingEntry(
             "auto-delete", SettingsSection.GENERAL, "storage",
             R.string.settings_auto_delete, R.string.settings_auto_delete_sub,
             listOf("cleanup", "limit", "حذف خودکار", "پیام قدیمی")
@@ -302,7 +297,7 @@ object SettingsCatalog {
     val blocks: List<SettingsBlock> = listOf(
         SettingsBlock(
             "theme", R.string.settings_theme_header, R.string.settings_theme_sub,
-            listOf("theme-mode", "accent", "show-country-code")
+            listOf("theme-mode", "accent")
         ),
         SettingsBlock(
             "bubbles", R.string.settings_bubbles_header, R.string.settings_bubbles_sub,

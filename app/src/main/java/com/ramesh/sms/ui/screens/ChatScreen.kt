@@ -9,6 +9,8 @@ import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.MutableTransitionState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.fadeIn
@@ -26,6 +28,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
@@ -305,15 +308,6 @@ fun ChatScreen(
         }
     }
 
-    // A message that just went into the send delay has to be on screen: it is the only proof that
-    // the send is being held, and hunting for it by scrolling is how a "cancel" gets missed. The
-    // pending bubble is the first item of the reversed list, so item 0 is exactly it.
-    LaunchedEffect(state.pendingSendText, state.pendingSendSecondsLeft > 0) {
-        if (state.pendingSendText != null) {
-            listState.animateScrollToItem(0)
-        }
-    }
-
     val shouldLoadOlder by remember {
         derivedStateOf {
             val info = listState.layoutInfo
@@ -383,6 +377,16 @@ fun ChatScreen(
             }
         }
     }
+    // A send held by the delay: its text stays in the composer and fills one step per second.
+    val isHeldForSend = state.pendingSendText != null
+    val shownInput = state.pendingSendText ?: inputText
+    val heldTotal = state.pendingSendTotalSeconds.coerceAtLeast(1)
+    val heldDone = (heldTotal - state.pendingSendSecondsLeft + 1).coerceIn(0, heldTotal)
+    val sendProgress by animateFloatAsState(
+        targetValue = heldDone / heldTotal.toFloat(),
+        animationSpec = tween(durationMillis = 900),
+        label = "SendDelayFill"
+    )
     val performSend: () -> Unit = {
         if (inputText.isNotBlank() && !state.isSending) {
             val text = inputText
@@ -590,13 +594,30 @@ fun ChatScreen(
                         // on the wrong side.
                         CompositionLocalProvider(
                             LocalLayoutDirection provides resolveTextDirection(
-                                inputText,
+                                shownInput,
                                 LocalLayoutDirection.current
                             )
                         ) {
+                        Box(
+                            modifier = Modifier
+                                .weight(1f)
+                                .heightIn(min = 44.dp, max = 140.dp)
+                                .clip(InputBarShape)
+                        ) {
+                        if (isHeldForSend) {
+                            Box(modifier = Modifier.matchParentSize()) {
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxHeight()
+                                        .fillMaxWidth(sendProgress)
+                                        .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.22f))
+                                )
+                            }
+                        }
                         OutlinedTextField(
-                            value = inputText,
+                            value = shownInput,
                             onValueChange = { inputText = it },
+                            readOnly = isHeldForSend,
                             placeholder = {
                                 Text(
                                     stringResource(R.string.chat_composer_hint),
@@ -616,19 +637,26 @@ fun ChatScreen(
                                 focusedBorderColor = Color.Transparent,
                                 unfocusedBorderColor = Color.Transparent
                             ),
-                            modifier = Modifier
-                                .weight(1f)
-                                .heightIn(min = 44.dp, max = 140.dp),
+                            modifier = Modifier.fillMaxWidth(),
                             maxLines = 5
                         )
                         }
+                        }
 
+                        // The SIM icon and the send icon share one colour, so the two read as a pair.
+                        val sendEnabled = inputText.isNotBlank() && !state.isSending
+                        val sendTint = if (sendEnabled) {
+                            MaterialTheme.colorScheme.primary
+                        } else {
+                            MaterialTheme.colorScheme.outline
+                        }
                         if (state.availableSims.size > 1) {
                             SimToggleButton(
                                 availableSims = state.availableSims,
                                 selectedSim = state.selectedSim,
                                 onToggleSim = { viewModel.toggleSim() },
                                 onSelectSim = { viewModel.selectSim(it) },
+                                tint = sendTint,
                                 modifier = Modifier.padding(end = 8.dp)
                             )
                         }
@@ -636,19 +664,25 @@ fun ChatScreen(
                         // Flat, like the SIM button next to it: the bar had one filled circle and
                         // one pill, which read as two different kinds of control. Same box size and
                         // same icon size, so the two line up.
-                        val sendEnabled = inputText.isNotBlank() && !state.isSending
-                        val sendTint = if (sendEnabled) {
-                            MaterialTheme.colorScheme.primary
-                        } else {
-                            MaterialTheme.colorScheme.outline
-                        }
                         Box(
                             contentAlignment = Alignment.Center,
                             modifier = Modifier
                                 .size(38.dp)
                                 .clip(CircleShape)
                         ) {
-                            if (state.isSending) {
+                            if (isHeldForSend) {
+                                IconButton(
+                                    onClick = { viewModel.cancelPendingSend()?.let { inputText = it } },
+                                    modifier = Modifier.size(38.dp)
+                                ) {
+                                    Icon(
+                                        Icons.Default.Close,
+                                        contentDescription = stringResource(R.string.chat_send_cancel),
+                                        tint = MaterialTheme.colorScheme.error,
+                                        modifier = Modifier.size(26.dp)
+                                    )
+                                }
+                            } else if (state.isSending) {
                                 CircularProgressIndicator(
                                     modifier = Modifier.size(22.dp),
                                     color = sendTint,
@@ -782,15 +816,10 @@ fun ChatScreen(
                     showContactNames = state.showContactNames,
                     isGroupThread = state.isGroupThread,
                     participantNames = state.participantNames,
+                    bodyNumberNames = state.bodyNumberNames,
                     address = state.address,
                     contactName = state.contactName,
                     photoUri = state.photoUri,
-                    pendingSendText = state.pendingSendText,
-                    pendingSendSecondsLeft = state.pendingSendSecondsLeft,
-                    // Cancelling puts the text back in the composer, so nothing has to be retyped.
-                    onCancelPendingSend = {
-                        inputText = viewModel.cancelPendingSend() ?: inputText
-                    }
                 )
             }
 
@@ -1178,15 +1207,13 @@ private fun ChatMessageList(
     contactName: String? = null,
     photoUri: String? = null,
     /** A message waiting out the send delay: shown in the list until it is sent or cancelled. */
-    pendingSendText: String? = null,
-    pendingSendSecondsLeft: Int = 0,
-    onCancelPendingSend: () -> Unit = {},
     /** Copies a tapped code, link or number; the bubble owns the underline and the menu. */
     onCopyText: (String) -> Unit = {},
     /** Group threads label each sender run; a one-to-one chat would repeat its own title. */
     showContactNames: Boolean = false,
     isGroupThread: Boolean = false,
-    participantNames: Map<String, String> = emptyMap()
+    participantNames: Map<String, String> = emptyMap(),
+    bodyNumberNames: Map<String, String> = emptyMap()
 ) {
     val look = AppearanceStore.current
     val simSlotMap = remember(availableSims) {
@@ -1214,18 +1241,6 @@ private fun ChatMessageList(
         modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(vertical = 12.dp)
     ) {
-        // Sits at the bottom of the conversation, where the message will land: it is shown as a
-        // real bubble with a countdown and one way out, instead of the text vanishing into nothing
-        // for N seconds with no sign that anything is pending.
-        if (pendingSendText != null) {
-            item(key = "pending-send", contentType = "pending-send") {
-                PendingSendBubble(
-                    text = pendingSendText,
-                    secondsLeft = pendingSendSecondsLeft,
-                    onCancel = onCancelPendingSend
-                )
-            }
-        }
         itemsIndexed(
             items = reversedMessages,
             key = { _, message -> message.id },
@@ -1330,6 +1345,7 @@ private fun ChatMessageList(
                         message = message,
                         isHighlighted = isHighlighted,
                         onCopyText = onCopyText,
+                        bodyNumberNames = bodyNumberNames,
                         simSlotNumber = simSlotNumber,
                         useShamsi = showShamsiDate,
                         appLanguage = appLanguage,
@@ -1503,84 +1519,6 @@ private fun SelectionTopBar(
             actionIconContentColor = MaterialTheme.colorScheme.onPrimary
         )
     )
-}
-
-/**
- * The message waiting out the send delay.
- *
- * It is drawn as a sent bubble (same side, same colours) so it reads as "this is going out", with a
- * countdown and a Cancel button directly underneath. Cancelling hands the text back to the composer
- * instead of dropping it, which is what the delay is for.
- */
-@Composable
-private fun PendingSendBubble(
-    text: String,
-    secondsLeft: Int,
-    onCancel: () -> Unit
-) {
-    val look = AppearanceStore.current
-    val tone = look.sentTone
-    val container = tone.bubbleBackground(true)
-    val content = tone.bubbleContent(true)
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 14.dp, vertical = 3.dp),
-        horizontalArrangement = Arrangement.End
-    ) {
-        Column(horizontalAlignment = Alignment.End) {
-            Surface(
-                shape = chatBubbleShape(
-                    outgoing = true,
-                    style = look.bubbleStyle,
-                    tail = look.bubbleTail
-                ),
-                color = container,
-                // Dashed-looking edge via alpha: it says "not sent yet" without a second colour.
-                border = BorderStroke(
-                    1.dp,
-                    MaterialTheme.colorScheme.onSurface.copy(alpha = 0.35f)
-                ),
-                modifier = Modifier.widthIn(max = 280.dp)
-            ) {
-                Text(
-                    text = text,
-                    style = MaterialTheme.typography.bodyMedium.contentAware(),
-                    color = content,
-                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
-                )
-            }
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier.padding(top = 4.dp, end = 4.dp)
-            ) {
-                Icon(
-                    imageVector = Icons.Default.Schedule,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.size(14.dp)
-                )
-                Spacer(modifier = Modifier.width(4.dp))
-                Text(
-                    text = stringResource(R.string.chat_send_pending, secondsLeft),
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-                Spacer(modifier = Modifier.width(10.dp))
-                TextButton(
-                    onClick = onCancel,
-                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp)
-                ) {
-                    Text(
-                        text = stringResource(R.string.chat_send_cancel),
-                        style = MaterialTheme.typography.labelMedium,
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.error
-                    )
-                }
-            }
-        }
-    }
 }
 
 private val ReactionEmojis = listOf("❤️", "👍", "😂", "😮", "😢", "🙏", "🔥", "🎉")

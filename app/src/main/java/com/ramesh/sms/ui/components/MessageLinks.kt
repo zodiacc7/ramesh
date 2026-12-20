@@ -25,8 +25,10 @@ import androidx.compose.ui.text.TextLinkStyles
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.style.TextDecoration
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.text.withLink
 import com.ramesh.sms.R
+import com.ramesh.sms.data.util.PhoneNumberKeys
 import com.ramesh.sms.data.util.MessageLinkScanner
 import com.ramesh.sms.data.util.MessageSpan
 
@@ -50,7 +52,9 @@ fun MessageBodyText(
     color: androidx.compose.ui.graphics.Color,
     onCopyText: (String) -> Unit,
     modifier: Modifier = Modifier,
-    letterSpacing: androidx.compose.ui.unit.TextUnit = androidx.compose.ui.unit.TextUnit.Unspecified
+    letterSpacing: androidx.compose.ui.unit.TextUnit = androidx.compose.ui.unit.TextUnit.Unspecified,
+    /** Contact names by canonical number; a number found here is followed by its name. */
+    numberNames: Map<String, String> = emptyMap()
 ) {
     val context = LocalContext.current
     // A tap on a link or a number opens this menu. A code is copied straight away and never gets
@@ -59,8 +63,8 @@ fun MessageBodyText(
 
     // Rebuilt only when the message or its colour changes: scanning runs regexes over the body and
     // must not happen on every recomposition of the bubble.
-    val annotated = remember(body, color) {
-        linkedBody(body, color) { span ->
+    val annotated = remember(body, color, numberNames) {
+        linkedBody(body, color, numberNames) { span ->
             when (span.kind) {
                 MessageSpan.Kind.OTP, MessageSpan.Kind.CODE -> onCopyText(span.value)
                 MessageSpan.Kind.DATE -> Unit
@@ -130,6 +134,7 @@ fun MessageBodyText(
 private fun linkedBody(
     body: String,
     underlineColor: androidx.compose.ui.graphics.Color,
+    numberNames: Map<String, String>,
     onSpanTap: (MessageSpan) -> Unit
 ): AnnotatedString {
     val spans = MessageLinkScanner.scan(body)
@@ -149,6 +154,15 @@ private fun linkedBody(
                 linkInteractionListener = LinkInteractionListener { onSpanTap(span) }
             )
             withLink(link) { append(body.substring(span.start, span.end)) }
+            // The name goes after the number, isolated so a Persian name cannot reorder the digits.
+            if (span.kind == MessageSpan.Kind.PHONE) {
+                numberNames[PhoneNumberKeys.canonical(span.value)]?.let { name ->
+                    append(" ")
+                    withStyle(SpanStyle(color = underlineColor.copy(alpha = 0.8f))) {
+                        append("\u2068$name\u2069")
+                    }
+                }
+            }
             cursor = span.end
         }
         if (cursor < body.length) append(body.substring(cursor))

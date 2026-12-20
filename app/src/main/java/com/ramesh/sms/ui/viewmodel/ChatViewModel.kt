@@ -26,6 +26,9 @@ import com.ramesh.sms.data.model.SimInfo
 import com.ramesh.sms.data.model.SmsMessage
 import com.ramesh.sms.data.repository.SendSmsResult
 import com.ramesh.sms.data.repository.SmsRepository
+import com.ramesh.sms.data.util.PhoneNumberKeys
+import com.ramesh.sms.data.util.MessageLinkScanner
+import com.ramesh.sms.data.util.MessageSpan
 import com.ramesh.sms.data.util.AppLanguage
 import com.ramesh.sms.data.util.AppPreferences
 import com.ramesh.sms.data.util.showsJalaliDates
@@ -67,6 +70,8 @@ data class ChatUiState(
     val appLanguage: AppLanguage = AppLanguage.SYSTEM,
     /** Countdown for the configurable "send delay"; 0 when no message is queued. */
     val pendingSendSecondsLeft: Int = 0,
+    /** Length of the delay the queued send is waiting out; the composer fills over it. */
+    val pendingSendTotalSeconds: Int = 0,
     val pendingSendText: String? = null,
     /** Messages hidden while they wait out the undo window before being deleted for real. */
     val pendingDeleteIds: Set<Long> = emptySet(),
@@ -76,6 +81,8 @@ data class ChatUiState(
     val isGroupThread: Boolean = false,
     /** Sender address to contact name, for the labels above group bubbles. */
     val participantNames: Map<String, String> = emptyMap(),
+    /** Contact names of the numbers written inside the messages, keyed by canonical number. */
+    val bodyNumberNames: Map<String, String> = emptyMap(),
     /** When the undo window closes; 0 when nothing is waiting. */
     val undoUntil: Long = 0L,
     /** Whether freshly filtered spam is marked as new (Settings toggle). */
@@ -233,6 +240,7 @@ class ChatViewModel(
                     )
                 }
                 loadParticipantNames(_uiState.value.messages)
+                loadBodyNumberNames(_uiState.value.messages)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -271,6 +279,34 @@ class ChatViewModel(
                 repository.resolveContactName(address)?.let { address to it }
             }.toMap()
             _uiState.value = _uiState.value.copy(participantNames = names, isGroupThread = true)
+        }
+    }
+
+    /**
+     * Names for the numbers written inside the messages, when the "contact names" setting is on.
+     *
+     * Only numbers the phone has a contact for are kept, so a conversation without any known number
+     * does no lookups. Capped, and off the main thread like the sender lookups.
+     */
+    private fun loadBodyNumberNames(messages: List<SmsMessage>) {
+        if (!_uiState.value.showContactNames) {
+            if (_uiState.value.bodyNumberNames.isNotEmpty()) {
+                _uiState.value = _uiState.value.copy(bodyNumberNames = emptyMap())
+            }
+            return
+        }
+        viewModelScope.launch(Dispatchers.IO) {
+            val numbers = messages.asSequence()
+                .flatMap { MessageLinkScanner.scan(it.body).asSequence() }
+                .filter { it.kind == MessageSpan.Kind.PHONE }
+                .map { it.value }
+                .distinct()
+                .take(MAX_PARTICIPANT_LOOKUPS)
+                .toList()
+            val names = numbers.mapNotNull { number ->
+                repository.resolveContactName(number)?.let { PhoneNumberKeys.canonical(number) to it }
+            }.toMap()
+            _uiState.value = _uiState.value.copy(bodyNumberNames = names)
         }
     }
 
@@ -481,7 +517,8 @@ class ChatViewModel(
                 for (remaining in delaySeconds downTo 1) {
                     _uiState.value = _uiState.value.copy(
                         pendingSendText = text,
-                        pendingSendSecondsLeft = remaining
+                        pendingSendSecondsLeft = remaining,
+                        pendingSendTotalSeconds = delaySeconds
                     )
                     delay(1_000L)
                 }

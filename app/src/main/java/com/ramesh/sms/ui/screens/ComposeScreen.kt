@@ -50,6 +50,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.material3.LocalTextStyle
 import androidx.compose.ui.res.stringResource
@@ -64,6 +65,7 @@ import com.ramesh.sms.data.model.SimInfo
 import com.ramesh.sms.data.repository.ContactItem
 import com.ramesh.sms.data.repository.SmsRepository
 import com.ramesh.sms.theme.InputBarShape
+import com.ramesh.sms.ui.components.SearchField
 import com.ramesh.sms.theme.SquircleCardShape
 import com.ramesh.sms.ui.components.ConversationAvatar
 import com.ramesh.sms.ui.components.SimToggleButton
@@ -187,11 +189,12 @@ fun ComposeScreen(
                                 .padding(end = 8.dp),
                             textStyle = LocalTextStyle.current.contentAware(),
                             shape = InputBarShape,
+                            // Same flat field as the chat composer: it sits on the bottom bar's tone.
                             colors = OutlinedTextFieldDefaults.colors(
-                                focusedContainerColor = MaterialTheme.colorScheme.surface,
-                                unfocusedContainerColor = MaterialTheme.colorScheme.surface,
-                                focusedBorderColor = MaterialTheme.colorScheme.primary,
-                                unfocusedBorderColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f)
+                                focusedContainerColor = Color.Transparent,
+                                unfocusedContainerColor = Color.Transparent,
+                                focusedBorderColor = Color.Transparent,
+                                unfocusedBorderColor = Color.Transparent
                             ),
                             maxLines = 5
                         )
@@ -294,40 +297,14 @@ fun ComposeScreen(
                 .padding(innerPadding)
                 .padding(horizontal = 16.dp, vertical = 8.dp)
         ) {
-            // Recipient Input Field with Contact Icon
-            OutlinedTextField(
-                value = recipient,
-                onValueChange = {
+            // Recipient: the same search box as every other search in the app.
+            SearchField(
+                query = recipient,
+                onQueryChange = {
                     recipient = it
                     selectedContactName = null
                 },
-                label = { Text(stringResource(R.string.compose_to_label)) },
-                placeholder = { Text(stringResource(R.string.compose_to_placeholder)) },
-                leadingIcon = {
-                    Icon(
-                        imageVector = Icons.Default.Person,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.primary
-                    )
-                },
-                trailingIcon = {
-                    if (recipient.isNotEmpty()) {
-                        IconButton(onClick = {
-                            recipient = ""
-                            selectedContactName = null
-                        }) {
-                            Icon(Icons.Default.Close, contentDescription = "Clear")
-                        }
-                    }
-                },
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Text),
-                singleLine = true,
-                textStyle = LocalTextStyle.current.contentAware(),
-                shape = SquircleCardShape,
-                colors = OutlinedTextFieldDefaults.colors(
-                    focusedBorderColor = MaterialTheme.colorScheme.primary,
-                    unfocusedBorderColor = MaterialTheme.colorScheme.outlineVariant
-                ),
+                hint = stringResource(R.string.compose_to_placeholder),
                 modifier = Modifier.fillMaxWidth()
             )
 

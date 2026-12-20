@@ -27,6 +27,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -42,7 +43,9 @@ fun SimToggleButton(
     availableSims: List<SimInfo>,
     onToggleSim: () -> Unit,
     onSelectSim: (SimInfo) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    /** Colour of the icon and the slot number; the chat passes the send button's colour. */
+    tint: Color = MaterialTheme.colorScheme.primary
 ) {
     if (availableSims.size <= 1) return
 
@@ -51,7 +54,6 @@ fun SimToggleButton(
 
     // Flat like the send button beside it: no pill, no border, no background. The slot number sits
     // inside the icon instead of next to it, in the same colour, so the two read as one glyph.
-    val tint = MaterialTheme.colorScheme.primary
     Box(modifier = modifier) {
         Box(
             contentAlignment = Alignment.Center,
@@ -89,7 +91,7 @@ fun SimToggleButton(
                     style = MaterialTheme.typography.labelSmall,
                     fontWeight = FontWeight.ExtraBold,
                     color = tint,
-                    fontSize = 11.sp,
+                    fontSize = 14.sp,
                     // Centred on the chip part of the card icon, which is not its geometric middle.
                     modifier = Modifier.offset(y = 2.dp)
                 )

@@ -12,7 +12,8 @@ import com.ramesh.sms.data.model.SenderTab
 fun threadMatchesTab(thread: ConversationThread, tab: SenderTab): Boolean {
     val hasSenders = tab.senderAddresses.isNotEmpty()
     val hasKeywords = tab.hasKeywords
-    if (!hasSenders && !hasKeywords && !tab.hasContentFilter) return false
+    val hasGroups = tab.hasGroups
+    if (!hasSenders && !hasKeywords && !hasGroups && !tab.hasContentFilter) return false
 
     if (hasSenders) {
         val canonical = PhoneNumberKeys.canonical(thread.address)
@@ -33,6 +34,17 @@ fun threadMatchesTab(thread: ConversationThread, tab: SenderTab): Boolean {
             haystack.any { it.contains(keyword, ignoreCase = true) }
         }
         if (!hit) return false
+    }
+
+    // Rule groups picked in the tab editor: each one narrows the tab, like the spam and contact
+    // filters below, so two groups together keep only what both accept.
+    if (hasGroups) {
+        val texts = buildList {
+            thread.contactName?.let { add(it) }
+            add(thread.address)
+            add(thread.snippet)
+        }
+        if (!tab.groups.all { it.accepts(texts) }) return false
     }
 
     // Spam state: the two flags cancel each other out (no restriction).

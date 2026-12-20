@@ -20,6 +20,7 @@ import com.ramesh.sms.data.model.FilterAction
 import com.ramesh.sms.data.model.PreferredSimMode
 import com.ramesh.sms.data.model.SearchMessageResult
 import com.ramesh.sms.data.model.SenderPreference
+import com.ramesh.sms.data.model.RuleGroup
 import com.ramesh.sms.data.model.SenderTab
 import com.ramesh.sms.data.model.SmsMessage
 import com.ramesh.sms.data.telephony.SimRepository
@@ -1707,6 +1708,18 @@ class SmsRepository(
     }
 
     suspend fun getAllTabs(): List<SenderTab> = dbHelper.getAllTabs()
+
+    /** Rule groups from Filter Studio, offered as filters in the tab editor. */
+    suspend fun getAllGroups(): List<RuleGroup> = dbHelper.getAllGroups()
+
+    suspend fun createGroup(name: String, allow: Collection<String>, deny: Collection<String>): Long =
+        dbHelper.createGroup(name, allow, deny)
+
+    suspend fun setGroupWords(groupId: Long, allow: Collection<String>, deny: Collection<String>): Boolean =
+        dbHelper.setGroupWords(groupId, allow, deny)
+
+    suspend fun setTabGroups(tabId: Long, groupIds: Collection<Long>): Boolean =
+        dbHelper.setTabGroups(tabId, groupIds)
 
     /**
      * Conversations the user pinned. Local only: the telephony provider has no pin, and a thread

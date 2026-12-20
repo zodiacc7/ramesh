@@ -16,7 +16,9 @@ data class SenderTab(
      */
     val keywords: Set<String> = emptySet(),
     /** Bit mask built from [MASK_SPAM_ONLY] and friends; 0 means "no extra filter". */
-    val filterMask: Int = 0
+    val filterMask: Int = 0,
+    /** Rule groups this tab is narrowed by. All of them have to accept a conversation. */
+    val groups: List<RuleGroup> = emptyList()
 ) {
     val spamOnly: Boolean get() = filterMask and MASK_SPAM_ONLY != 0
     val nonSpamOnly: Boolean get() = filterMask and MASK_NON_SPAM_ONLY != 0
@@ -29,6 +31,8 @@ data class SenderTab(
     /** A group defined by rules rather than by a fixed list of senders. */
     val hasKeywords: Boolean get() = keywords.isNotEmpty()
 
+    val hasGroups: Boolean get() = groups.isNotEmpty()
+
     fun withFlag(mask: Int, enabled: Boolean): SenderTab =
         copy(filterMask = if (enabled) filterMask or mask else filterMask and mask.inv())
 
@@ -37,5 +41,27 @@ data class SenderTab(
         const val MASK_NON_SPAM_ONLY = 2
         const val MASK_CONTACTS_ONLY = 4
         const val MASK_NON_CONTACTS_ONLY = 8
+    }
+}
+
+/**
+ * A reusable rule group, made in Filter Studio and offered as a filter in the tab editor.
+ *
+ * A conversation passes when [allow] is empty or any allow word appears in its name, number or
+ * last message, and no [deny] word appears there.
+ */
+@Immutable
+data class RuleGroup(
+    val id: Long,
+    val name: String,
+    val allow: Set<String> = emptySet(),
+    val deny: Set<String> = emptySet()
+) {
+    fun accepts(texts: List<String>): Boolean {
+        val allowed = allow.isEmpty() || allow.any { word ->
+            texts.any { it.contains(word, ignoreCase = true) }
+        }
+        val denied = deny.any { word -> texts.any { it.contains(word, ignoreCase = true) } }
+        return allowed && !denied
     }
 }

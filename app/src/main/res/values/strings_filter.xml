@@ -107,7 +107,7 @@
     <string name="filter_playground_blocked">This sender is blocked, so the message would be spam</string>
     <string name="filter_tab_groups">Groups (%1$d)</string>
     <string name="filter_groups_title">Groups</string>
-    <string name="filter_groups_body">A group is a name in the tab strip that is filled by words instead of a fixed sender list. A conversation joins it when its sender, its number or its last message contains one of the words.</string>
+    <string name="filter_groups_body">A group is a named set of words. A conversation is in the group when its sender, number or last message matches the allow list and does not match the deny list. Groups appear as filters in the tab editor, next to Spam, Not spam, Contacts and Unknown.</string>
     <string name="filter_groups_name_hint">Group name</string>
     <string name="filter_groups_create">Add group</string>
     <string name="filter_groups_empty">No groups yet. The Bank group is created for you and can be renamed or removed.</string>
@@ -119,4 +119,8 @@
     <string name="filter_groups_delete_title">Delete this group?</string>
     <string name="filter_groups_delete_body">%1$s disappears from the tab strip. The conversations themselves are not deleted.</string>
     <string name="filter_groups_delete_confirm">Delete</string>
+    <string name="filter_groups_allow_title">Allow list</string>
+    <string name="filter_groups_allow_hint">A conversation must contain one of these words. Leave it empty to accept every conversation.</string>
+    <string name="filter_groups_deny_title">Deny list</string>
+    <string name="filter_groups_deny_hint">A conversation that contains one of these words is left out.</string>
 </resources>

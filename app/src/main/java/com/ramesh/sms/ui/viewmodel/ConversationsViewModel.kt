@@ -19,6 +19,7 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.ramesh.sms.R
 import com.ramesh.sms.data.db.RameshDatabaseHelper
+import com.ramesh.sms.data.model.RuleGroup
 import com.ramesh.sms.data.model.ConversationThread
 import com.ramesh.sms.data.model.SearchMessageResult
 import com.ramesh.sms.data.model.SenderTab
@@ -52,6 +53,8 @@ data class ConversationsUiState(
     val hasSmsPermission: Boolean = true,
     val error: String? = null,
     val tabs: List<SenderTab> = emptyList(),
+    /** Rule groups the tab editor offers as filters. */
+    val groups: List<RuleGroup> = emptyList(),
     val selectedTabId: Long? = null,
     val availableSims: List<SimInfo> = emptyList(),
     val selectedSimFilterSubId: Int? = null,
@@ -88,10 +91,6 @@ data class ConversationsUiState(
     val undoUntil: Long = 0L,
     /** Whether freshly filtered spam is marked as new (Settings toggle). */
     val showNewSpam: Boolean = true,
-    /** Show +98 style country codes, or the national form of the phone's own numbers. */
-    val showCountryCode: Boolean = true,
-    /** Dialling code of the inserted SIM ("98" for Iran); empty when unknown. */
-    val countryDigits: String = "",
     /** Play the message tone when a message is sent. */
     val sendSound: Boolean = false,
     /** Play the message tone when a delivery report arrives. */
@@ -149,7 +148,6 @@ class ConversationsViewModel(
             showSimBadge = userPreferences.showSimBadge,
             jalaliScope = userPreferences.jalaliScope,
             showNewSpam = userPreferences.showNewSpam,
-            showCountryCode = userPreferences.showCountryCode,
             sendSound = userPreferences.sendSound,
             deliverySound = userPreferences.deliverySound,
             showContactNamesInMessages = userPreferences.showContactNamesInMessages,
@@ -193,7 +191,6 @@ class ConversationsViewModel(
                 }
                 _uiState.value = current.copy(
                     availableSims = sims,
-                    countryDigits = repository.simRepository.localCountryDigits(),
                     selectedSimFilterSubId = validFilter,
                     filteredThreads = filterThreads(
                         threads = current.threads,
@@ -289,7 +286,6 @@ class ConversationsViewModel(
             showSimBadge = userPreferences.showSimBadge,
             jalaliScope = userPreferences.jalaliScope,
             showNewSpam = userPreferences.showNewSpam,
-            showCountryCode = userPreferences.showCountryCode,
             sendSound = userPreferences.sendSound,
             deliverySound = userPreferences.deliverySound,
             showContactNamesInMessages = userPreferences.showContactNamesInMessages,
@@ -668,11 +664,6 @@ class ConversationsViewModel(
         _uiState.value = _uiState.value.copy(showSimBadge = enabled)
     }
 
-    fun setShowCountryCode(enabled: Boolean) {
-        userPreferences.showCountryCode = enabled
-        _uiState.value = _uiState.value.copy(showCountryCode = enabled)
-    }
-
     fun setSendSound(enabled: Boolean) {
         userPreferences.sendSound = enabled
         _uiState.value = _uiState.value.copy(sendSound = enabled)
@@ -899,6 +890,7 @@ class ConversationsViewModel(
     fun loadTabs() {
         viewModelScope.launch {
             val tabs = repository.getAllTabs()
+            val groups = repository.getAllGroups()
             val current = _uiState.value
             val storedSelection = current.selectedTabId
             val storedStillExists = storedSelection != null && tabs.any { it.id == storedSelection }
@@ -913,6 +905,7 @@ class ConversationsViewModel(
             initialTabApplied = true
             _uiState.value = current.copy(
                 tabs = tabs,
+                groups = groups,
                 selectedTabId = validSelectedTabId,
                 filteredThreads = filterThreads(current.threads, current.searchQuery.trim(), validSelectedTabId, tabs)
             )
@@ -959,11 +952,14 @@ class ConversationsViewModel(
         name: String,
         addresses: Collection<String> = emptyList(),
         filterMask: Int = 0,
+        groupIds: Collection<Long> = emptyList(),
         onCreated: (Long) -> Unit = {}
     ) {
         viewModelScope.launch {
             val id = repository.createTab(name, addresses, filterMask)
             if (id != -1L) {
+                if (groupIds.isNotEmpty()) repository.setTabGroups(id, groupIds)
+                loadTabs()
                 selectTab(id)
                 onCreated(id)
             }
@@ -975,16 +971,25 @@ class ConversationsViewModel(
      * Writes everything first and then reloads from the database, so the refreshed state can
      * never clobber the values that were just written.
      */
-    fun saveTab(tabId: Long, name: String, addresses: Collection<String>, filterMask: Int) {
+    fun saveTab(
+        tabId: Long,
+        name: String,
+        addresses: Collection<String>,
+        filterMask: Int,
+        groupIds: Collection<Long>
+    ) {
         viewModelScope.launch {
             repository.updateTabName(tabId, name)
             repository.setTabSenders(tabId, addresses)
             repository.updateTabFilterMask(tabId, filterMask)
+            repository.setTabGroups(tabId, groupIds)
             val tabs = repository.getAllTabs()
+            val groups = repository.getAllGroups()
             val current = _uiState.value
             val selected = current.selectedTabId?.takeIf { id -> tabs.any { it.id == id } }
             _uiState.value = current.copy(
                 tabs = tabs,
+                groups = groups,
                 selectedTabId = selected,
                 filteredThreads = filterThreads(
                     threads = current.threads,

@@ -112,6 +112,8 @@ fun MessageBubble(
      * which owns the underline and the tap actions.
      */
     onCopyText: (String) -> Unit = {},
+    /** Contact names of numbers inside the message, from the chat view model. */
+    bodyNumberNames: Map<String, String> = emptyMap(),
 ) {
     val isSent = message.isSent
     val look = AppearanceStore.current
@@ -209,7 +211,8 @@ fun MessageBubble(
                     selectable = false,
                     tailPadding = tailPadding,
                     inlineSelectKey = inlineSelectKey,
-                    onCopyText = onCopyText
+                    onCopyText = onCopyText,
+                    bodyNumberNames = bodyNumberNames
                 )
             }
         } else {
@@ -249,7 +252,8 @@ fun MessageBubble(
                     tailPadding = tailPadding,
                     selectionResetKey = selectionResetKey,
                     inlineSelectKey = inlineSelectKey,
-                    onCopyText = onCopyText
+                    onCopyText = onCopyText,
+                    bodyNumberNames = bodyNumberNames
                 )
             }
         }
@@ -274,7 +278,8 @@ private fun BubbleContent(
     tailPadding: androidx.compose.ui.unit.Dp,
     selectionResetKey: Any = Unit,
     inlineSelectKey: Int = 0,
-    onCopyText: (String) -> Unit = {}
+    onCopyText: (String) -> Unit = {},
+    bodyNumberNames: Map<String, String> = emptyMap()
 ) {
     val look = AppearanceStore.current
     val scale = look.chatFontSize.scale
@@ -334,7 +339,8 @@ private fun BubbleContent(
                     style = bodyStyle,
                     color = contentColor,
                     letterSpacing = 0.2.sp,
-                    onCopyText = onCopyText
+                    onCopyText = onCopyText,
+                    numberNames = bodyNumberNames
                 )
             }
         }
