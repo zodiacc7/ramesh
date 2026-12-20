@@ -11,6 +11,7 @@ import com.ramesh.sms.data.model.RuleCategory
 import com.ramesh.sms.data.model.RuleListType
 import com.ramesh.sms.data.model.SenderPreference
 import com.ramesh.sms.engine.FilterResult
+import com.ramesh.sms.data.model.SenderTab
 import com.ramesh.sms.engine.RegexTestResult
 import com.ramesh.sms.engine.SmsFilterEngine
 import kotlinx.coroutines.Dispatchers
@@ -66,6 +67,13 @@ data class FilterStudioUiState(
     /** Sender used by the full-engine run; blank means "no sender", so sender rules are skipped. */
     val testSender: String = "",
     /**
+     * Rule groups: inbox tabs whose members are chosen by keywords instead of a sender list.
+     *
+     * They are ordinary tabs underneath, which is what makes the group name appear in the tab strip
+     * of the inbox without a second system for it.
+     */
+    val groups: List<SenderTab> = emptyList(),
+    /**
      * What the real engine would do with [testSender] + [testSampleText], including the sender-only
      * presets (commercial shortcodes, 021 landlines) that a pattern-only test can never reach.
      */
@@ -84,7 +92,52 @@ class FilterStudioViewModel(application: Application) : AndroidViewModel(applica
 
     init {
         loadRules()
+        loadGroups()
         runPlaygroundTest()
+    }
+
+    fun loadGroups() {
+        viewModelScope.launch {
+            _uiState.value = _uiState.value.copy(groups = dbHelper.getAllTabs())
+        }
+    }
+
+    /** Creates a group, which is a tab with keywords on it. */
+    fun createGroup(name: String, keywords: List<String> = emptyList()) {
+        val trimmed = name.trim()
+        if (trimmed.isEmpty()) return
+        viewModelScope.launch {
+            val id = dbHelper.createTab(trimmed, emptyList(), 0, null)
+            if (id > 0L && keywords.isNotEmpty()) {
+                dbHelper.setTabKeywords(id, keywords)
+            }
+            loadGroups()
+        }
+    }
+
+    fun deleteGroup(groupId: Long) {
+        viewModelScope.launch {
+            dbHelper.deleteTab(groupId)
+            loadGroups()
+        }
+    }
+
+    fun addGroupKeyword(groupId: Long, keyword: String) {
+        val trimmed = keyword.trim()
+        if (trimmed.isEmpty()) return
+        viewModelScope.launch {
+            val group = dbHelper.getAllTabs().find { it.id == groupId } ?: return@launch
+            dbHelper.setTabKeywords(groupId, group.keywords + trimmed)
+            loadGroups()
+        }
+    }
+
+    fun removeGroupKeyword(groupId: Long, keyword: String) {
+        viewModelScope.launch {
+            val group = dbHelper.getAllTabs().find { it.id == groupId } ?: return@launch
+            dbHelper.setTabKeywords(groupId, group.keywords - keyword)
+            loadGroups()
+        }
     }
 
     fun loadRules() {

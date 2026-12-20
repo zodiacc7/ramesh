@@ -30,6 +30,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -572,7 +573,7 @@ fun ChatScreen(
                     .navigationBarsPadding()
             ) {
                 Column(
-                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp)
+                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 2.dp)
                 ) {
                     if (look.showCharacterCounter) {
                         SmsSegmentCounter(text = inputText)
@@ -603,9 +604,6 @@ fun ChatScreen(
                                     color = MaterialTheme.colorScheme.outline
                                 )
                             },
-                            modifier = Modifier
-                                .weight(1f)
-                                .padding(end = 8.dp),
                             textStyle = LocalTextStyle.current.contentAware(),
                             keyboardOptions = KeyboardOptions(
                                 imeAction = if (look.enterToSend) ImeAction.Send else ImeAction.Default
@@ -618,6 +616,9 @@ fun ChatScreen(
                                 focusedBorderColor = Color.Transparent,
                                 unfocusedBorderColor = Color.Transparent
                             ),
+                            modifier = Modifier
+                                .weight(1f)
+                                .heightIn(min = 44.dp, max = 140.dp),
                             maxLines = 5
                         )
                         }
@@ -632,30 +633,40 @@ fun ChatScreen(
                             )
                         }
 
-                        FilledIconButton(
-                            onClick = { performSend() },
-                            enabled = inputText.isNotBlank() && !state.isSending,
-                            shape = CircleShape,
-                            colors = IconButtonDefaults.filledIconButtonColors(
-                                containerColor = MaterialTheme.colorScheme.primary,
-                                contentColor = MaterialTheme.colorScheme.onPrimary,
-                                disabledContainerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
-                                disabledContentColor = MaterialTheme.colorScheme.outline
-                            ),
-                            modifier = Modifier.size(50.dp)
+                        // Flat, like the SIM button next to it: the bar had one filled circle and
+                        // one pill, which read as two different kinds of control. Same box size and
+                        // same icon size, so the two line up.
+                        val sendEnabled = inputText.isNotBlank() && !state.isSending
+                        val sendTint = if (sendEnabled) {
+                            MaterialTheme.colorScheme.primary
+                        } else {
+                            MaterialTheme.colorScheme.outline
+                        }
+                        Box(
+                            contentAlignment = Alignment.Center,
+                            modifier = Modifier
+                                .size(38.dp)
+                                .clip(CircleShape)
                         ) {
                             if (state.isSending) {
                                 CircularProgressIndicator(
                                     modifier = Modifier.size(22.dp),
-                                    color = MaterialTheme.colorScheme.onPrimary,
+                                    color = sendTint,
                                     strokeWidth = 2.5.dp
                                 )
                             } else {
-                                Icon(
-                                    Icons.AutoMirrored.Filled.Send,
-                                    contentDescription = stringResource(R.string.chat_send),
-                                    modifier = Modifier.size(20.dp)
-                                )
+                                IconButton(
+                                    onClick = { performSend() },
+                                    enabled = sendEnabled,
+                                    modifier = Modifier.size(38.dp)
+                                ) {
+                                    Icon(
+                                        Icons.AutoMirrored.Filled.Send,
+                                        contentDescription = stringResource(R.string.chat_send),
+                                        tint = sendTint,
+                                        modifier = Modifier.size(26.dp)
+                                    )
+                                }
                             }
                         }
                     }
@@ -768,6 +779,9 @@ fun ChatScreen(
                     onOutsideTap = onClearTextSelection,
                     // A tapped code, link or number copies through the same path as Copy.
                     onCopyText = copyToClipboard,
+                    showContactNames = state.showContactNames,
+                    isGroupThread = state.isGroupThread,
+                    participantNames = state.participantNames,
                     address = state.address,
                     contactName = state.contactName,
                     photoUri = state.photoUri,
@@ -1168,7 +1182,11 @@ private fun ChatMessageList(
     pendingSendSecondsLeft: Int = 0,
     onCancelPendingSend: () -> Unit = {},
     /** Copies a tapped code, link or number; the bubble owns the underline and the menu. */
-    onCopyText: (String) -> Unit = {}
+    onCopyText: (String) -> Unit = {},
+    /** Group threads label each sender run; a one-to-one chat would repeat its own title. */
+    showContactNames: Boolean = false,
+    isGroupThread: Boolean = false,
+    participantNames: Map<String, String> = emptyMap()
 ) {
     val look = AppearanceStore.current
     val simSlotMap = remember(availableSims) {
@@ -1249,9 +1267,31 @@ private fun ChatMessageList(
                 enter = messageEnterTransition(MessageAnimation.SLIDE),
                 exit = messageExitTransition(MessageAnimation.SLIDE)
             ) {
+            // A run of incoming bubbles from the same person is labelled once, on the bubble
+            // nearest the previous message, the same way the avatar already groups them.
+            val startsSenderRun = showContactNames && isGroupThread &&
+                !message.isSent && !message.isSpam &&
+                (olderMessage == null || olderMessage.isSent || olderMessage.address != message.address)
+            val senderLabel = if (startsSenderRun) {
+                participantNames[message.address] ?: senderDisplayName(null, message.address)
+            } else {
+                null
+            }
             Column(modifier = Modifier.fillMaxWidth()) {
                 if (headerText != null) {
                     ChatDateHeader(text = headerText)
+                }
+                if (senderLabel != null) {
+                    Text(
+                        text = senderLabel,
+                        style = MaterialTheme.typography.labelMedium,
+                        fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.primary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier
+                            .padding(start = 52.dp, bottom = 2.dp)
+                    )
                 }
                 if (message.isSpam) {
                     SpamMessagePill(

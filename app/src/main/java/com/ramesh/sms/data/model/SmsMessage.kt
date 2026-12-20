@@ -68,6 +68,11 @@ data class ConversationThread(
     val newestSpamMessageId: Long? = null,
     /** True when every received message in this thread is spam, so the thread holds no content. */
     val spamOnly: Boolean = false,
+    /**
+     * Held at the top of the inbox. Not a provider column - the platform has no pin - so it is
+     * filled from the app's own `thread_pins` table when the list is built.
+     */
+    val isPinned: Boolean = false,
     val subId: Int = SubscriptionManager.INVALID_SUBSCRIPTION_ID,
     val photoUri: String? = null,
     val contactLookupUri: String? = null

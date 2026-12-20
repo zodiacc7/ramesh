@@ -33,4 +33,8 @@
     <string name="tab_builtin_contacts">Contacts</string>
     <string name="tab_builtin_other">Other</string>
     <string name="tab_builtin_spam">Spam</string>
+    <string name="tab_delete_all">Delete all</string>
+    <string name="tab_delete_all_again">Tap again to delete every conversation in this tab</string>
+    <string name="tab_delete_all_toast">%1$d conversations will be deleted - undo is available for 20 seconds</string>
+    <string name="tab_hide_all">Hide the All tab</string>
 </resources>

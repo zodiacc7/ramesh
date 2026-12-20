@@ -29,6 +29,28 @@ class SimRepository(private val context: Context) {
         }
     }
 
+    /**
+     * Dialling code of the inserted SIM ("98" in Iran), "" when it cannot be read.
+     *
+     * The settings switch that hides country codes only shortens numbers belonging to this country,
+     * so an unknown SIM leaves every number exactly as the sender wrote it.
+     */
+    fun localCountryDigits(): String {
+        val iso = runCatching {
+            if (!hasPhoneStatePermission()) {
+                null
+            } else {
+                // TelephonyManager rather than the subscription list: it needs the same one
+                // permission, works for every API level this app supports, and already returns the
+                // lowercase ISO code. The SIM's own country field is deprecated at this SDK level.
+                val manager = context.getSystemService(android.telephony.TelephonyManager::class.java)
+                val sim = manager?.simCountryIso?.takeIf { it.isNotBlank() }
+                sim ?: manager?.networkCountryIso?.takeIf { it.isNotBlank() }
+            }
+        }.getOrNull()
+        return com.ramesh.sms.data.util.PhoneNumberKeys.callingCode(iso)
+    }
+
     fun hasPhoneStatePermission(): Boolean {
         return ContextCompat.checkSelfPermission(
             context,

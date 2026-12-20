@@ -31,6 +31,8 @@ import com.ramesh.sms.data.util.AppPreferences
 import com.ramesh.sms.data.util.showsJalaliDates
 import com.ramesh.sms.data.util.UserPreferences
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -68,11 +70,25 @@ data class ChatUiState(
     val pendingSendText: String? = null,
     /** Messages hidden while they wait out the undo window before being deleted for real. */
     val pendingDeleteIds: Set<Long> = emptySet(),
+    /** Setting: label a group bubble with the sender's contact name instead of leaving it anonymous. */
+    val showContactNames: Boolean = false,
+    /** True when the thread has more than one sender; a one-to-one chat needs no labels. */
+    val isGroupThread: Boolean = false,
+    /** Sender address to contact name, for the labels above group bubbles. */
+    val participantNames: Map<String, String> = emptyMap(),
     /** When the undo window closes; 0 when nothing is waiting. */
     val undoUntil: Long = 0L,
     /** Whether freshly filtered spam is marked as new (Settings toggle). */
     val showNewSpam: Boolean = true
 )
+
+/**
+ * Runs the work a deletion still needs after the conversation screen is gone.
+ *
+ * A process-wide scope is deliberate: the undo window is 20 seconds, and nothing in the app may
+ * lose a delete the user already confirmed by navigating away.
+ */
+private val deleteScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 
 class ChatViewModel(
     application: Application,
@@ -90,6 +106,13 @@ class ChatViewModel(
         private set
     var isDeletingSelection by mutableStateOf(false)
         private set
+    /**
+     * Pending provider deletions, keyed by message id.
+     *
+     * These jobs do NOT run in [viewModelScope]: this ViewModel is scoped to the chat entry on the
+     * back stack, so leaving the screen - which is what pressing back a second after a delete does -
+     * cancelled the timer and the message reappeared on the next load. [deleteScope] outlives it.
+     */
     private val pendingMessageDeletes = mutableMapOf<Long, Job>()
     private var messagesJob: Job? = null
     private var olderJob: Job? = null
@@ -110,6 +133,7 @@ class ChatViewModel(
             enableDateTapShamsiToggle = userPreferences.enableDateTapShamsiToggle,
             appLanguage = userPreferences.appLanguage,
             showNewSpam = userPreferences.showNewSpam,
+            showContactNames = userPreferences.showContactNamesInMessages,
         )
     )
     val uiState: StateFlow<ChatUiState> = _uiState.asStateFlow()
@@ -208,6 +232,7 @@ class ChatViewModel(
                         error = null
                     )
                 }
+                loadParticipantNames(_uiState.value.messages)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -216,6 +241,36 @@ class ChatViewModel(
                     error = e.message ?: "Failed to load chat messages"
                 )
             }
+        }
+    }
+
+    /**
+     * Contact names for the people who sent messages in this thread.
+     *
+     * A one-to-one conversation already says who the other side is in its title, so this only runs
+     * for a group thread, where each bubble needs its own sender. Queries are cheap but not free, so
+     * the list is capped and everything runs off the main thread.
+     */
+    private fun loadParticipantNames(messages: List<SmsMessage>) {
+        if (!_uiState.value.showContactNames) return
+        val senders = messages.asSequence()
+            .filter { it.isInbox }
+            .map { it.address }
+            .filter { it.isNotBlank() }
+            .distinct()
+            .toList()
+        val isGroup = senders.size > 1
+        if (senders.size <= 1) {
+            if (_uiState.value.participantNames.isNotEmpty() || _uiState.value.isGroupThread) {
+                _uiState.value = _uiState.value.copy(participantNames = emptyMap(), isGroupThread = false)
+            }
+            return
+        }
+        viewModelScope.launch(Dispatchers.IO) {
+            val names = senders.take(MAX_PARTICIPANT_LOOKUPS).mapNotNull { address ->
+                repository.resolveContactName(address)?.let { address to it }
+            }.toMap()
+            _uiState.value = _uiState.value.copy(participantNames = names, isGroupThread = true)
         }
     }
 
@@ -515,16 +570,21 @@ class ChatViewModel(
             undoUntil = System.currentTimeMillis() + UNDO_DELETE_WINDOW_MILLIS
         )
         pendingMessageDeletes.remove(messageId)?.cancel()
-        pendingMessageDeletes[messageId] = viewModelScope.launch {
+        pendingMessageDeletes[messageId] = deleteScope.launch {
             delay(UNDO_DELETE_WINDOW_MILLIS)
             pendingMessageDeletes.remove(messageId)
-            _uiState.value = _uiState.value.copy(
-                pendingDeleteIds = _uiState.value.pendingDeleteIds - messageId
-            )
-            if (repository.deleteMessage(messageId)) {
-                val updated = _uiState.value.messages.filter { it.id != messageId }
-                _uiState.value = _uiState.value.copy(messages = updated)
-            }
+            commitDelete(messageId)
+        }
+    }
+
+    /** Removes one message for real and drops it from the list if the screen is still alive. */
+    private suspend fun commitDelete(messageId: Long) {
+        _uiState.value = _uiState.value.copy(
+            pendingDeleteIds = _uiState.value.pendingDeleteIds - messageId
+        )
+        if (repository.deleteMessage(messageId)) {
+            val updated = _uiState.value.messages.filter { it.id != messageId }
+            _uiState.value = _uiState.value.copy(messages = updated)
         }
     }
 
@@ -725,6 +785,14 @@ class ChatViewModel(
     }
 
     override fun onCleared() {
+        // Leaving the conversation is not a change of mind. The undo button lives on this screen, so
+        // anything still waiting out its undo window is deleted now - otherwise a back press a
+        // second after a delete brought the message straight back.
+        val waiting = pendingMessageDeletes.keys.toList()
+        waiting.forEach { id -> pendingMessageDeletes.remove(id)?.cancel() }
+        if (waiting.isNotEmpty()) {
+            deleteScope.launch { waiting.forEach { commitDelete(it) } }
+        }
         observerDebounceJob?.cancel()
         val observer = smsContentObserver
         if (observer != null) {
@@ -740,6 +808,9 @@ class ChatViewModel(
 
     companion object {
         private const val MESSAGE_PAGE_SIZE = 100
+
+        /** Cap on contact lookups per group thread; a group bigger than this is labelled by number. */
+        private const val MAX_PARTICIPANT_LOOKUPS = 12
         private const val MAX_TARGET_PAGES = 20
         private const val SMS_OBSERVER_DEBOUNCE_MS = 400L
     }

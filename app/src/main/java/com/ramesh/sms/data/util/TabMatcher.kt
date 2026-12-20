@@ -11,13 +11,28 @@ import com.ramesh.sms.data.model.SenderTab
  */
 fun threadMatchesTab(thread: ConversationThread, tab: SenderTab): Boolean {
     val hasSenders = tab.senderAddresses.isNotEmpty()
-    if (!hasSenders && !tab.hasContentFilter) return false
+    val hasKeywords = tab.hasKeywords
+    if (!hasSenders && !hasKeywords && !tab.hasContentFilter) return false
 
     if (hasSenders) {
         val canonical = PhoneNumberKeys.canonical(thread.address)
         val inSenders = canonical in tab.senderAddresses ||
             PhoneNumberKeys.keys(thread.address).any { it in tab.senderAddresses }
         if (!inSenders) return false
+    }
+
+    // Rule group: any keyword has to appear somewhere the user could recognise the topic by -
+    // the saved name, the raw number, or what the last message said.
+    if (hasKeywords) {
+        val haystack = sequence {
+            thread.contactName?.let { yield(it) }
+            yield(thread.address)
+            yield(thread.snippet)
+        }
+        val hit = tab.keywords.any { keyword ->
+            haystack.any { it.contains(keyword, ignoreCase = true) }
+        }
+        if (!hit) return false
     }
 
     // Spam state: the two flags cancel each other out (no restriction).

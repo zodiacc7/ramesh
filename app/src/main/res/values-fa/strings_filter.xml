@@ -105,4 +105,18 @@
     <string name="filter_playground_winner">قاعدهٔ برنده: %1$s</string>
     <string name="filter_playground_no_rule">هیچ قاعده‌ای تطبیق نکرد؛ پیام به‌صورت عادی می‌رسد</string>
     <string name="filter_playground_blocked">این فرستنده مسدود است، پس پیام اسپم می‌شود</string>
+    <string name="filter_tab_groups">گروه‌ها (%1$d)</string>
+    <string name="filter_groups_title">گروه‌ها</string>
+    <string name="filter_groups_body">گروه همان اسمی است که بالای صفحه در ردیف تب‌ها دیده می‌شود، اما به‌جای انتخاب دستی فرستنده‌ها، با کلمه پر می‌شود: هر گفتگو که اسم فرستنده، شماره یا آخرین پیامش یکی از این کلمه‌ها را داشته باشد، داخل گروه می‌آید.</string>
+    <string name="filter_groups_name_hint">نام گروه</string>
+    <string name="filter_groups_create">افزودن گروه</string>
+    <string name="filter_groups_empty">هنوز گروهی نداری. گروه «بانک» از اول برایت ساخته شده و می‌توانی نامش را عوض کنی یا حذفش کنی.</string>
+    <string name="filter_groups_no_keywords">هیچ کلمه‌ای ندارد، پس هیچ گفتگویی هم به آن نمی‌آید.</string>
+    <string name="filter_groups_keyword_hint">یک کلمه اضافه کن</string>
+    <string name="filter_groups_add_keyword">افزودن کلمه</string>
+    <string name="filter_groups_remove_keyword">حذف %1$s</string>
+    <string name="filter_groups_delete">حذف گروه</string>
+    <string name="filter_groups_delete_title">این گروه حذف شود؟</string>
+    <string name="filter_groups_delete_body">«%1$s» از ردیف تب‌ها می‌رود. خود گفتگوها حذف نمی‌شوند.</string>
+    <string name="filter_groups_delete_confirm">حذف</string>
 </resources>

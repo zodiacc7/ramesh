@@ -88,6 +88,20 @@ data class ConversationsUiState(
     val undoUntil: Long = 0L,
     /** Whether freshly filtered spam is marked as new (Settings toggle). */
     val showNewSpam: Boolean = true,
+    /** Show +98 style country codes, or the national form of the phone's own numbers. */
+    val showCountryCode: Boolean = true,
+    /** Dialling code of the inserted SIM ("98" for Iran); empty when unknown. */
+    val countryDigits: String = "",
+    /** Play the message tone when a message is sent. */
+    val sendSound: Boolean = false,
+    /** Play the message tone when a delivery report arrives. */
+    val deliverySound: Boolean = false,
+    /** Show the contact name under a phone number found inside a message. */
+    val showContactNamesInMessages: Boolean = false,
+    /** Whether the built-in "All" tab is part of the strip. */
+    val showAllTab: Boolean = true,
+    /** Conversations held at the top of the list. Local only - see [pinnedThreadIds]. */
+    val pinnedThreadIds: Set<Long> = emptySet(),
     /** Changes whenever a delete request came back from the provider empty handed. */
     val deleteFailureTick: Long = 0L
 )
@@ -135,6 +149,11 @@ class ConversationsViewModel(
             showSimBadge = userPreferences.showSimBadge,
             jalaliScope = userPreferences.jalaliScope,
             showNewSpam = userPreferences.showNewSpam,
+            showCountryCode = userPreferences.showCountryCode,
+            sendSound = userPreferences.sendSound,
+            deliverySound = userPreferences.deliverySound,
+            showContactNamesInMessages = userPreferences.showContactNamesInMessages,
+            showAllTab = userPreferences.showAllTab,
             useShamsiInLists = showsJalaliDates(
                 userPreferences.jalaliScope,
                 userPreferences.showShamsiDate
@@ -174,6 +193,7 @@ class ConversationsViewModel(
                 }
                 _uiState.value = current.copy(
                     availableSims = sims,
+                    countryDigits = repository.simRepository.localCountryDigits(),
                     selectedSimFilterSubId = validFilter,
                     filteredThreads = filterThreads(
                         threads = current.threads,
@@ -269,6 +289,11 @@ class ConversationsViewModel(
             showSimBadge = userPreferences.showSimBadge,
             jalaliScope = userPreferences.jalaliScope,
             showNewSpam = userPreferences.showNewSpam,
+            showCountryCode = userPreferences.showCountryCode,
+            sendSound = userPreferences.sendSound,
+            deliverySound = userPreferences.deliverySound,
+            showContactNamesInMessages = userPreferences.showContactNamesInMessages,
+            showAllTab = userPreferences.showAllTab,
             useShamsiInLists = showsJalaliDates(
                 userPreferences.jalaliScope,
                 userPreferences.showShamsiDate
@@ -371,11 +396,16 @@ class ConversationsViewModel(
             emptyList()
         }
         val query = _uiState.value.searchQuery.trim()
+        val pins = runCatching { repository.getPinnedThreadIds() }.getOrDefault(emptySet())
+        if (pins != _uiState.value.pinnedThreadIds) {
+            _uiState.value = _uiState.value.copy(pinnedThreadIds = pins)
+        }
         if (cached.isNotEmpty() && _uiState.value.threads.isEmpty()) {
+            val cachedWithPins = withPinnedFlags(cached, pins)
             _uiState.value = _uiState.value.copy(
                 isLoading = false,
-                threads = cached,
-                filteredThreads = filterThreads(cached, query)
+                threads = cachedWithPins,
+                filteredThreads = filterThreads(cachedWithPins, query)
             )
         } else if (_uiState.value.threads.isEmpty()) {
             _uiState.value = _uiState.value.copy(isLoading = true)
@@ -384,10 +414,11 @@ class ConversationsViewModel(
         try {
             val loaded = repository.loadThreads()
             val currentQuery = _uiState.value.searchQuery.trim()
+            val loadedWithPins = withPinnedFlags(loaded.threads, pins)
             _uiState.value = _uiState.value.copy(
                 isLoading = false,
-                threads = loaded.threads,
-                filteredThreads = filterThreads(loaded.threads, currentQuery),
+                threads = loadedWithPins,
+                filteredThreads = filterThreads(loadedWithPins, currentQuery),
                 error = null
             )
             // Persist the verdicts this read had to compute only now that the list they describe
@@ -471,6 +502,32 @@ class ConversationsViewModel(
         super.onCleared()
     }
 
+    private fun withPinnedFlags(
+        threads: List<ConversationThread>,
+        pins: Set<Long>
+    ): List<ConversationThread> {
+        if (pins.isEmpty()) return threads.map { if (it.isPinned) it.copy(isPinned = false) else it }
+        return threads.map { it.copy(isPinned = it.threadId in pins) }
+    }
+
+    /**
+     * Pins or unpins a conversation and reorders the list in the same step, so the row moves under
+     * the finger rather than waiting for the next refresh.
+     */
+    fun setConversationPinned(threadId: Long, pinned: Boolean) {
+        val current = _uiState.value
+        val pins = if (pinned) current.pinnedThreadIds + threadId else current.pinnedThreadIds - threadId
+        _uiState.value = current.copy(
+            pinnedThreadIds = pins,
+            threads = withPinnedFlags(current.threads, pins),
+            filteredThreads = filterThreads(
+                threads = withPinnedFlags(current.threads, pins),
+                query = current.searchQuery.trim()
+            )
+        )
+        viewModelScope.launch { repository.setThreadPinned(threadId, pinned) }
+    }
+
     private fun filterThreads(
         threads: List<ConversationThread>,
         query: String,
@@ -501,12 +558,17 @@ class ConversationsViewModel(
         } else {
             tabFiltered
         }
-        if (query.isBlank()) return simFiltered
-        return simFiltered.filter {
+        // Pinned first: a stable sort leaves every other row exactly where it was, so nothing about
+        // the date order, the tab filter or the search results changes.
+        fun pinnedFirst(list: List<ConversationThread>): List<ConversationThread> =
+            if (list.any { it.isPinned }) list.sortedByDescending { it.isPinned } else list
+
+        if (query.isBlank()) return pinnedFirst(simFiltered)
+        return pinnedFirst(simFiltered.filter {
             (it.contactName?.contains(query, ignoreCase = true) == true) ||
                     it.address.contains(query, ignoreCase = true) ||
                     it.snippet.contains(query, ignoreCase = true)
-        }
+        })
     }
 
     fun selectSimFilter(subId: Int?) {
@@ -604,6 +666,50 @@ class ConversationsViewModel(
     fun setShowSimBadgeEnabled(enabled: Boolean) {
         userPreferences.showSimBadge = enabled
         _uiState.value = _uiState.value.copy(showSimBadge = enabled)
+    }
+
+    fun setShowCountryCode(enabled: Boolean) {
+        userPreferences.showCountryCode = enabled
+        _uiState.value = _uiState.value.copy(showCountryCode = enabled)
+    }
+
+    fun setSendSound(enabled: Boolean) {
+        userPreferences.sendSound = enabled
+        _uiState.value = _uiState.value.copy(sendSound = enabled)
+    }
+
+    fun setDeliverySound(enabled: Boolean) {
+        userPreferences.deliverySound = enabled
+        _uiState.value = _uiState.value.copy(deliverySound = enabled)
+    }
+
+    fun setContactNamesInMessagesEnabled(enabled: Boolean) {
+        userPreferences.showContactNamesInMessages = enabled
+        _uiState.value = _uiState.value.copy(showContactNamesInMessages = enabled)
+    }
+
+    fun setShowAllTab(enabled: Boolean) {
+        userPreferences.showAllTab = enabled
+        val current = _uiState.value
+        // With no All chip, nothing would be highlighted: move the selection onto the first tab.
+        // When there are no tabs at all the list still shows every conversation, and the strip
+        // offers "+ New tab", which is the state the user asked for.
+        val selection = if (!enabled && current.selectedTabId == null) {
+            current.tabs.firstOrNull()?.id
+        } else {
+            current.selectedTabId
+        }
+        _uiState.value = current.copy(
+            showAllTab = enabled,
+            selectedTabId = selection,
+            filteredThreads = filterThreads(
+                threads = current.threads,
+                query = current.searchQuery.trim(),
+                selectedTabId = selection,
+                tabs = current.tabs,
+                selectedSimFilterSubId = current.selectedSimFilterSubId
+            )
+        )
     }
 
     fun setJalaliScope(scope: JalaliScope) {
@@ -758,6 +864,36 @@ class ConversationsViewModel(
             loadThreads(silent = true, force = true)
             onComplete()
         }
+    }
+
+    /**
+     * Marks the conversations one tab shows as read.
+     *
+     * The tab menu needs what the top bar used to do, but scoped: with several tabs, clearing the
+     * unread state of the entire inbox from one of them was wrong. [tab] null means the All view.
+     */
+    fun markTabRead(tab: SenderTab?, onComplete: () -> Unit = {}) {
+        viewModelScope.launch {
+            val targets = _uiState.value.threads.filter { thread ->
+                tab == null || threadMatchesTab(thread, tab)
+            }
+            targets.forEach { repository.markThreadRead(it.threadId) }
+            repository.markAllNewSpamSeen()
+            loadThreads(silent = true, force = true)
+            onComplete()
+        }
+    }
+
+    /**
+     * Deletes every conversation the tab currently shows.
+     *
+     * Each one goes through [requestDeleteConversation], so the shared 20-second undo window covers
+     * the batch: the whole tab comes back from the undo button, not one conversation at a time.
+     */
+    fun deleteAllInTab(tab: SenderTab): Int {
+        val targets = _uiState.value.threads.filter { threadMatchesTab(it, tab) }.map { it.threadId }
+        targets.forEach { requestDeleteConversation(it) }
+        return targets.size
     }
 
     fun loadTabs() {

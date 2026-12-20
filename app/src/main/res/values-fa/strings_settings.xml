@@ -76,8 +76,8 @@
     <string name="settings_no_spam_contacts_sub">پیام مخاطبین هرگز اسپم نشود</string>
     <string name="settings_filter_studio">استودیو فیلتر</string>
     <string name="settings_filter_studio_sub">مدیریت قوانین لیست سفید و سیاه</string>
-    <string name="settings_language_header">زبان</string>
-    <string name="settings_language_sub">پیش‌فرض سیستم از زبان دستگاه پیروی می‌کند</string>
+    <string name="settings_language_header">زبان و شماره</string>
+    <string name="settings_language_sub">پیش‌فرض سیستم از زبان گوشی پیروی می‌کند، و اینکه کد کشور نشان داده شود یا نه</string>
     <string name="settings_app_language">زبان برنامه</string>
     <string name="settings_app_language_sub">انگلیسی یا فارسی، مستقل از تنظیم سیستم</string>
     <string name="settings_storage_header">ذخیره‌سازی</string>
@@ -116,7 +116,7 @@
     <string name="settings_about_app">دربارهٔ رامش</string>
     <string name="settings_about_version">نسخهٔ %1$s</string>
     <string name="settings_about_body">رامش یک پیام‌رسان SMS سریع و خصوصی با شخصی‌سازی کامل ظاهر، رابط فارسی و انگلیسی، تب‌های فرستنده، فیلتر اسپم و بدون تبلیغات و ردیاب است.</string>
-    <string name="settings_about_source">کد منبع: github.com/zodiacc7/ramesh</string>
+    <string name="settings_about_source">کد منبع</string>
     <string name="settings_about_close">بستن</string>
     <string name="settings_new_spam">نمایش اسپم‌های جدید</string>
     <string name="settings_new_spam_sub">اسپم فیلترشده‌ای که تازه رسیده و باز نشده، هم در صندوق ورودی و هم داخل گفتگو علامت‌گذاری شود</string>
@@ -155,4 +155,14 @@
     <string name="settings_search_none">هیچ تنظیمی با «%1$s» پیدا نشد</string>
     <string name="settings_search_results">%1$d نتیجه</string>
     <string name="settings_search_count">%1$d تنظیم</string>
+    <string name="settings_show_country_code">نمایش کد کشور</string>
+    <string name="settings_show_country_code_sub">با خاموش‌کردن، شماره‌های خودت به شکل محلی نشان داده می‌شود (+۹۸۹۱۲ می‌شود ۰۹۱۲…). شماره‌های خارجی کدشان را نگه می‌دارند.</string>
+    <string name="settings_send_sound">صدای ارسال</string>
+    <string name="settings_send_sound_sub">وقتی پیام ارسال می‌شود همان صدای پیامک جدید پخش می‌شود. در حالت بی‌صدا چیزی پخش نمی‌شود.</string>
+    <string name="settings_delivery_sound">صدای تحویل</string>
+    <string name="settings_delivery_sound_sub">وقتی پیام تحویل شد همان صدای پیامک جدید پخش می‌شود. نیازمند روشن‌بودن گزارش تحویل.</string>
+    <string name="settings_contact_names">اسم مخاطب در پیام</string>
+    <string name="settings_contact_names_sub">اگر داخل متن پیام شماره‌ای باشد که در مخاطبینت هست، اسمش زیر همان شماره نشان داده می‌شود. همه‌چیز روی گوشی بررسی می‌شود.</string>
+    <string name="settings_show_all_tab">نمایش تب همه</string>
+    <string name="settings_show_all_tab_sub">با خاموش‌کردن، تب «همه» از نوار تب‌ها حذف می‌شود؛ اگر تب دیگری نمانده باشد خودش برمی‌گردد.</string>
 </resources>

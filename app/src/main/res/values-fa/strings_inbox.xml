@@ -38,4 +38,7 @@
     <string name="inbox_close_search">بستن جست‌وجو</string>
     <string name="inbox_delete_again">برای حذف دوباره روی سطل بزنید</string>
     <string name="inbox_undo_deleted">حذف شد — برای بازگرداندن بزنید</string>
+    <string name="inbox_pin">سنجاق به بالا</string>
+    <string name="inbox_unpin">برداشتن سنجاق</string>
+    <string name="inbox_pinned">سنجاق‌شده</string>
 </resources>

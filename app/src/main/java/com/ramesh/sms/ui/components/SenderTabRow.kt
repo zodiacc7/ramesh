@@ -19,6 +19,8 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material3.Badge
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.foundation.layout.Box
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -72,20 +74,36 @@ fun SenderTabRow(
     allTabIndex: Int = 0,
     onSelectTab: (Long?) -> Unit,
     onCreateTabClick: () -> Unit,
-    onTabOptionsClick: (SenderTab) -> Unit,
+    onTabOptionsClick: (SenderTab) -> Unit = {},
+    /**
+     * Content of the pull-down menu shown under a tab's own options icon.
+     *
+     * A slot rather than a list of callbacks: the menu items differ per tab (a spam tab gets
+     * "delete all", the built-in All tab only gets "hide"), and the actions live in the inbox
+     * screen that already owns them. It replaces the bottom sheet, which appeared far from the tab
+     * it was about.
+     */
+    tabMenu: (@Composable (SenderTab, () -> Unit) -> Unit)? = null,
+    /** Lets the inbox screen drop its "tap again to confirm" state when the menu goes away. */
+    onTabMenuDismissed: () -> Unit = {},
+    /** When false the built-in "All" chip is not part of the strip. */
+    showAllTab: Boolean = true,
     onReorderTabs: (List<Long>) -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val lazyListState = rememberLazyListState()
     val coroutineScope = rememberCoroutineScope()
+    var menuTabId by remember { mutableStateOf<Long?>(null) }
     val haptic = LocalHapticFeedback.current
     val density = LocalDensity.current
     val touchSlop = LocalViewConfiguration.current.touchSlop
 
     val allEntry = remember { SenderTab(id = ALL_TAB_ID, name = "") }
-    val entries = remember(tabs, allTabIndex) {
+    val entries = remember(tabs, allTabIndex, showAllTab) {
         val list = tabs.toMutableList()
-        list.add(allTabIndex.coerceIn(0, list.size), allEntry)
+        if (showAllTab) {
+            list.add(allTabIndex.coerceIn(0, list.size), allEntry)
+        }
         list
     }
 
@@ -249,7 +267,11 @@ fun SenderTabRow(
                                 val finalReordered = hasReordered
                                 val finalOrder = currentTabs.map { it.id }
                                 if (totalDragDistance < touchSlop && !finalReordered) {
-                                    if (!isAll) onTabOptionsClick(tab)
+                                    if (tabMenu != null) {
+                                        menuTabId = tab.id
+                                    } else if (!isAll) {
+                                        onTabOptionsClick(tab)
+                                    }
                                 } else if (finalReordered) {
                                     onReorderTabs(finalOrder)
                                 }
@@ -272,7 +294,7 @@ fun SenderTabRow(
                 Row(
                     modifier = Modifier.padding(
                         start = 14.dp,
-                        end = if (isSelected && !isAll) 6.dp else 14.dp,
+                        end = if (isSelected) 6.dp else 14.dp,
                         top = 5.dp,
                         bottom = 5.dp
                     ),
@@ -299,19 +321,41 @@ fun SenderTabRow(
                         )
                     }
 
-                    if (isSelected && !isAll) {
+                    if (isSelected) {
                         Spacer(modifier = Modifier.width(2.dp))
-                        IconButton(
-                            onClick = { onTabOptionsClick(tab) },
-                            enabled = draggedTabId == null,
-                            modifier = Modifier.size(24.dp)
-                        ) {
-                            Icon(
-                                imageVector = Icons.Default.MoreVert,
-                                contentDescription = stringResource(R.string.comp_tab_options),
-                                tint = contentColor,
-                                modifier = Modifier.size(16.dp)
-                            )
+                        Box {
+                            IconButton(
+                                onClick = {
+                                    if (tabMenu != null) {
+                                        menuTabId = tab.id
+                                    } else {
+                                        onTabOptionsClick(tab)
+                                    }
+                                },
+                                enabled = draggedTabId == null,
+                                modifier = Modifier.size(24.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.MoreVert,
+                                    contentDescription = stringResource(R.string.comp_tab_options),
+                                    tint = contentColor,
+                                    modifier = Modifier.size(16.dp)
+                                )
+                            }
+                            if (tabMenu != null) {
+                                DropdownMenu(
+                                    expanded = menuTabId == tab.id,
+                                    onDismissRequest = {
+                                        menuTabId = null
+                                        onTabMenuDismissed()
+                                    }
+                                ) {
+                                    tabMenu(tab) {
+                                        menuTabId = null
+                                        onTabMenuDismissed()
+                                    }
+                                }
+                            }
                         }
                     }
                 }

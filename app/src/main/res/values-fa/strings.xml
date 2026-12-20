@@ -1,5 +1,5 @@
 <resources>
-    <string name="app_name">Ramesh</string>
+    <string name="app_name">رامش</string>
     <string name="app_tagline">صندوق پیامت، بالاخره آرام</string>
     <string name="sms_inbox">صندوق پیامک</string>
     <string name="sms_permission_needed">برای دیدن صندوق به دسترسی پیامک نیاز است</string>

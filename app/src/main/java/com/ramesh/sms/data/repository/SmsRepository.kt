@@ -804,6 +804,12 @@ class SmsRepository(
             return@withContext SendSmsResult(sent = false, storedInProvider = storedInProvider)
         }
 
+        // The message is on its way: this is the moment the optional "sent" click belongs to, not
+        // the earlier database write and not the radio ack, which can be seconds late or never come.
+        if (userPreferences.sendSound) {
+            com.ramesh.sms.engine.OutboundSounds.play(context)
+        }
+
         if (sentAck == null) {
             // The caller explicitly asked not to wait; the dispatch itself already succeeded.
             return@withContext SendSmsResult(sent = true, storedInProvider = storedInProvider)
@@ -1702,6 +1708,15 @@ class SmsRepository(
 
     suspend fun getAllTabs(): List<SenderTab> = dbHelper.getAllTabs()
 
+    /**
+     * Conversations the user pinned. Local only: the telephony provider has no pin, and a thread
+     * cache that is rebuilt from the provider on every refresh is nowhere to keep one.
+     */
+    suspend fun getPinnedThreadIds(): Set<Long> = dbHelper.getPinnedThreadIds()
+
+    suspend fun setThreadPinned(threadId: Long, pinned: Boolean) =
+        dbHelper.setThreadPinned(threadId, pinned)
+
     suspend fun createTab(
         name: String,
         addresses: Collection<String> = emptyList(),
@@ -1732,6 +1747,10 @@ class SmsRepository(
 
     suspend fun setTabSenders(tabId: Long, addresses: Collection<String>): Boolean =
         dbHelper.setTabSenders(tabId, addresses)
+
+    /** Rule keywords of a tab (a "group"); stored beside its senders, not instead of them. */
+    suspend fun setTabKeywords(tabId: Long, keywords: Collection<String>): Boolean =
+        dbHelper.setTabKeywords(tabId, keywords)
 
     suspend fun getTabsForSender(address: String): List<SenderTab> =
         dbHelper.getTabsForSender(address)

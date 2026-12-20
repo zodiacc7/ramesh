@@ -18,18 +18,18 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.text.BasicTextField
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
@@ -37,20 +37,22 @@ import androidx.compose.material.icons.filled.BugReport
 import androidx.compose.material.icons.filled.CalendarMonth
 import androidx.compose.material.icons.filled.ChatBubbleOutline
 import androidx.compose.material.icons.filled.CheckCircle
-import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.ContentCopy
+import androidx.compose.material.icons.filled.Dialpad
+import androidx.compose.material.icons.filled.VolumeUp
+import androidx.compose.material.icons.filled.Contacts
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.DeleteOutline
 import androidx.compose.material.icons.filled.FilterAlt
 import androidx.compose.material.icons.filled.Forum
 import androidx.compose.material.icons.filled.Inbox
 import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.Link
 import androidx.compose.material.icons.filled.Keyboard
 import androidx.compose.material.icons.filled.NotificationsActive
 import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material.icons.filled.People
 import androidx.compose.material.icons.filled.RestartAlt
-import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Shield
 import androidx.compose.material.icons.filled.SimCard
@@ -84,12 +86,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
@@ -120,6 +121,7 @@ import com.ramesh.sms.theme.conversationEnterTransition
 import com.ramesh.sms.theme.conversationExitTransition
 import com.ramesh.sms.ui.components.AccentSwatchPicker
 import com.ramesh.sms.ui.components.ChatDateHeader
+import com.ramesh.sms.ui.components.SearchField
 import com.ramesh.sms.ui.components.SettingsActionRow
 import com.ramesh.sms.ui.components.SettingsChoiceRow
 import com.ramesh.sms.ui.components.SettingsColorChoiceRow
@@ -408,9 +410,11 @@ fun SettingsScreen(
         ) {
             if (section == null) {
                 item(key = "search") {
-                    SettingsSearchField(
+                    SearchField(
                         query = query,
-                        onQueryChange = { query = it }
+                        onQueryChange = { query = it },
+                        hint = stringResource(R.string.settings_search_hint),
+                        clearContentDescription = stringResource(R.string.settings_search_clear)
                     )
                 }
                 if (query.isBlank()) {
@@ -504,12 +508,37 @@ fun SettingsScreen(
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
-                    Spacer(modifier = Modifier.height(10.dp))
-                    Text(
-                        text = stringResource(R.string.settings_about_source),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.outline
-                    )
+                    Spacer(modifier = Modifier.height(12.dp))
+                    // The repository address used to be part of a sentence, which read as text and
+                    // was not a link. Now it is one: tapping it opens the browser.
+                    val sourceUrl = stringResource(R.string.settings_about_url)
+                    val uriHandler = LocalUriHandler.current
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(10.dp))
+                            .clickable { uriHandler.openUri(sourceUrl) }
+                            .padding(horizontal = 4.dp, vertical = 4.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Link,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.size(16.dp)
+                        )
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text(
+                            text = stringResource(R.string.settings_about_source),
+                            style = MaterialTheme.typography.bodySmall,
+                            fontWeight = FontWeight.SemiBold,
+                            color = MaterialTheme.colorScheme.primary
+                        )
+                        Text(
+                            text = "  " + sourceUrl.removePrefix("https://"),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.outline
+                        )
+                    }
                 }
             },
             confirmButton = {
@@ -820,6 +849,51 @@ private fun SettingRow(id: String, s: SettingsScope) {
             showDivider = true
         )
 
+        "show-country-code" -> SettingsSwitchRow(
+            icon = Icons.Default.Dialpad,
+            title = stringResource(R.string.settings_show_country_code),
+            subtitle = stringResource(R.string.settings_show_country_code_sub),
+            checked = state.showCountryCode,
+            onCheckedChange = { enabled -> s.vm.setShowCountryCode(enabled) },
+            showDivider = true
+        )
+
+        "send-sound" -> SettingsSwitchRow(
+            icon = Icons.Default.VolumeUp,
+            title = stringResource(R.string.settings_send_sound),
+            subtitle = stringResource(R.string.settings_send_sound_sub),
+            checked = state.sendSound,
+            onCheckedChange = { enabled -> s.vm.setSendSound(enabled) },
+            showDivider = true
+        )
+
+        "delivery-sound" -> SettingsSwitchRow(
+            icon = Icons.Default.VolumeUp,
+            title = stringResource(R.string.settings_delivery_sound),
+            subtitle = stringResource(R.string.settings_delivery_sound_sub),
+            checked = state.deliverySound,
+            onCheckedChange = { enabled -> s.vm.setDeliverySound(enabled) },
+            showDivider = true
+        )
+
+        "contact-names" -> SettingsSwitchRow(
+            icon = Icons.Default.Contacts,
+            title = stringResource(R.string.settings_contact_names),
+            subtitle = stringResource(R.string.settings_contact_names_sub),
+            checked = state.showContactNamesInMessages,
+            onCheckedChange = { enabled -> s.vm.setContactNamesInMessagesEnabled(enabled) },
+            showDivider = true
+        )
+
+        "show-all-tab" -> SettingsSwitchRow(
+            icon = Icons.Default.Tab,
+            title = stringResource(R.string.settings_show_all_tab),
+            subtitle = stringResource(R.string.settings_show_all_tab_sub),
+            checked = state.showAllTab,
+            onCheckedChange = { enabled -> s.vm.setShowAllTab(enabled) },
+            showDivider = true
+        )
+
         "sim-filter" -> SettingsSwitchRow(
             icon = Icons.Default.SimCard,
             title = stringResource(R.string.settings_sim_filter),
@@ -1016,69 +1090,6 @@ private fun SettingRow(id: String, s: SettingsScope) {
             icon = Icons.Default.RestartAlt,
             onClick = s.openReset
         )
-    }
-}
-
-/**
- * The home screen's search box.
- *
- * `BasicTextField` rather than `TextField`: the field lives inside a card of its own shape, and the
- * Material text field would fight that with its own underline and metrics.
- */
-@Composable
-private fun SettingsSearchField(
-    query: String,
-    onQueryChange: (String) -> Unit
-) {
-    Surface(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 10.dp),
-        shape = SquircleMediumShape,
-        color = MaterialTheme.colorScheme.surfaceContainerHigh,
-        border = BorderStroke(0.5.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f))
-    ) {
-        Row(
-            modifier = Modifier.padding(horizontal = 14.dp, vertical = 4.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Icon(
-                imageVector = Icons.Default.Search,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.outline
-            )
-            Box(modifier = Modifier.weight(1f)) {
-                if (query.isEmpty()) {
-                    Text(
-                        text = stringResource(R.string.settings_search_hint),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.outline,
-                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 12.dp)
-                    )
-                }
-                BasicTextField(
-                    value = query,
-                    onValueChange = onQueryChange,
-                    singleLine = true,
-                    textStyle = MaterialTheme.typography.bodyMedium.copy(
-                        color = MaterialTheme.colorScheme.onSurface
-                    ),
-                    cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
-                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 10.dp, vertical = 12.dp)
-                )
-            }
-            if (query.isNotEmpty()) {
-                IconButton(onClick = { onQueryChange("") }) {
-                    Icon(
-                        imageVector = Icons.Default.Close,
-                        contentDescription = stringResource(R.string.settings_search_clear)
-                    )
-                }
-            }
-        }
     }
 }
 

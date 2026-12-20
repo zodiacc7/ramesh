@@ -238,4 +238,48 @@ class SenderTabTest {
         // Two normal unread plus one unopened spam: three, not two plus one counted twice.
         assertEquals(3, badgeCountForTab(listOf(thread), null))
     }
+
+    // --- rule groups (Filter Studio -> Groups) ---
+
+    @Test
+    fun groupMatchesKeywordInSavedContactName() {
+        val bank = SenderTab(id = 11L, name = "Bank", keywords = setOf("bank"))
+        assertTrue(isThreadInTab(dummyThread(1L, "91000123", contactName = "Bank Mellat"), bank))
+        assertFalse(isThreadInTab(dummyThread(2L, "09121234567", contactName = "Dad"), bank))
+    }
+
+    @Test
+    fun groupKeywordIsCaseInsensitiveAndWorksForPersian() {
+        val bank = SenderTab(id = 12L, name = "Bank", keywords = setOf("BANK", "بانک"))
+        assertTrue(isThreadInTab(dummyThread(1L, "BANK-MELLI", snippet = "hi"), bank))
+        assertTrue(isThreadInTab(dummyThread(2L, "91000123", snippet = "بانک سامان: برداشت ۱۰۰"), bank))
+    }
+
+    @Test
+    fun groupCanMatchOnTheLastMessageAlone() {
+        // Most bank senders are short codes nobody has in contacts: the message is all there is.
+        val bank = SenderTab(id = 13L, name = "Bank", keywords = setOf("تراکنش"))
+        assertTrue(isThreadInTab(dummyThread(1L, "91000123", snippet = "تراکنش شما موفق بود"), bank))
+    }
+
+    @Test
+    fun groupAndSenderListCombineAsAnd() {
+        // A tab with both: it must be this sender *and* say this word, otherwise adding a keyword
+        // to an existing tab would silently widen it.
+        val tab = SenderTab(
+            id = 14L,
+            name = "Work",
+            senderAddresses = setOf(PhoneNumberKeys.canonical("09121234567")),
+            keywords = setOf("project")
+        )
+        assertTrue(isThreadInTab(dummyThread(1L, "+989121234567", snippet = "Project alpha"), tab))
+        assertFalse(isThreadInTab(dummyThread(2L, "+989121234567", snippet = "Lunch?"), tab))
+        assertFalse(isThreadInTab(dummyThread(3L, "+989351234567", snippet = "Project beta"), tab))
+    }
+
+    @Test
+    fun emptyGroupMatchesNothing() {
+        val empty = SenderTab(id = 15L, name = "Empty", senderAddresses = emptySet(), keywords = emptySet())
+        assertFalse(isThreadInTab(dummyThread(1L, "09121234567", contactName = "Bank X"), empty))
+    }
 }
