@@ -52,32 +52,6 @@ object PhoneNumberKeys {
         CALLING_CODE_BY_ISO[countryIso?.trim()?.lowercase(java.util.Locale.ROOT)].orEmpty()
 
     /**
-     * Rewrites a number to the national form of [countryDigits]: +989121112233 -> 09121112233.
-     *
-     * Anything that is not a plain phone number is returned untouched: alphanumeric sender ids
-     * ("TAPSI"), short codes with letters, and foreign numbers - dropping the code of a foreign
-     * number would leave something that cannot be dialled.
-     */
-    fun toDisplayNumber(address: String, countryDigits: String, showCountryCode: Boolean): String {
-        if (showCountryCode || countryDigits.isEmpty()) return address
-        val trimmed = address.trim()
-        if (trimmed.isEmpty()) return address
-        val numericOnly = trimmed.all { it.isDigit() || it in "+-(). " }
-        if (!numericOnly) return address
-        val digits = digitsOnly(trimmed)
-        if (digits.isEmpty()) return address
-        val national = when {
-            trimmed.startsWith("+") -> digits.removePrefix(countryDigits).takeIf { it != digits }
-            trimmed.startsWith("00") -> digits.removePrefix("00").removePrefix(countryDigits)
-                .takeIf { it != digits }
-            // Already written the local way (0912…): leave the sender's own formatting alone.
-            else -> null
-        }
-        if (national.isNullOrEmpty() || national.length < 4) return address
-        return if (national.startsWith("0")) national else "0$national"
-    }
-
-    /**
      * Forces left-to-right order for a number inside right-to-left text.
      *
      * Persian is written RTL, and a bidi paragraph reorders a leading "+" (and often the digits

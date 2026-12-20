@@ -282,4 +282,32 @@ class SenderTabTest {
         val empty = SenderTab(id = 15L, name = "Empty", senderAddresses = emptySet(), keywords = emptySet())
         assertFalse(isThreadInTab(dummyThread(1L, "09121234567", contactName = "Bank X"), empty))
     }
+
+    @Test
+    fun ruleGroupAcceptsAnAllowWordAndRefusesADenyWord() {
+        val group = com.ramesh.sms.data.model.RuleGroup(
+            id = 20L,
+            name = "Bank",
+            allow = setOf("بانک", "bank"),
+            deny = setOf("تبلیغ")
+        )
+        assertTrue(group.accepts(listOf("Bank Melli", "1000", "hello")))
+        assertFalse(group.accepts(listOf("Shop", "1000", "hello")))
+        assertFalse(group.accepts(listOf("Bank", "1000", "تبلیغ بانک")))
+    }
+
+    @Test
+    fun ruleGroupWithEmptyAllowListAcceptsEverythingButDeny() {
+        val group = com.ramesh.sms.data.model.RuleGroup(id = 21L, name = "Not spam", deny = setOf("spam"))
+        assertTrue(group.accepts(listOf("Shop", "1000", "hello")))
+        assertFalse(group.accepts(listOf("Shop", "1000", "SPAM offer")))
+    }
+
+    @Test
+    fun aTabNarrowedByAGroupOnlyKeepsWhatTheGroupAccepts() {
+        val group = com.ramesh.sms.data.model.RuleGroup(id = 22L, name = "Bank", allow = setOf("bank"))
+        val tab = SenderTab(id = 23L, name = "Money", groups = listOf(group))
+        assertTrue(isThreadInTab(dummyThread(1L, "09121234567", contactName = "Bank X"), tab))
+        assertFalse(isThreadInTab(dummyThread(2L, "09121234567", contactName = "Pizza"), tab))
+    }
 }

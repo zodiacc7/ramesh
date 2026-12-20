@@ -15,6 +15,7 @@ import com.ramesh.sms.data.model.PredefinedRules
 import com.ramesh.sms.data.model.PreferredSimMode
 import com.ramesh.sms.data.model.RuleCategory
 import com.ramesh.sms.data.model.SenderPreference
+import com.ramesh.sms.data.model.RuleGroup
 import com.ramesh.sms.data.model.SenderTab
 import com.ramesh.sms.data.util.PhoneNumberKeys
 import kotlinx.coroutines.Dispatchers
@@ -1178,6 +1179,15 @@ class RameshDatabaseHelper private constructor(context: Context) :
     }
 
     suspend fun getAllTabs(): List<SenderTab> = withContext(Dispatchers.IO) {
+        readTabsAndGroups().first
+    }
+
+    /** The rule groups made in Filter Studio, in the order they were created. */
+    suspend fun getAllGroups(): List<RuleGroup> = withContext(Dispatchers.IO) {
+        readTabsAndGroups().second
+    }
+
+    private fun readTabsAndGroups(): Pair<List<SenderTab>, List<RuleGroup>> {
         val db = readableDatabase
         val membersMap = mutableMapOf<Long, MutableSet<String>>()
         try {
@@ -1198,8 +1208,8 @@ class RameshDatabaseHelper private constructor(context: Context) :
             // Table might not exist in early migration
         }
 
-        val tabs = mutableListOf<SenderTab>()
-        val readTabs: (Array<String>) -> Unit = { projection ->
+        val rows = mutableListOf<SenderTabRow>()
+        val readRows: (Array<String>) -> Unit = { projection ->
             db.query(
                 "sender_tabs",
                 projection,
@@ -1212,45 +1222,146 @@ class RameshDatabaseHelper private constructor(context: Context) :
                 val createdIdx = cursor.getColumnIndexOrThrow("created_at")
                 val maskIdx = cursor.getColumnIndex("filter_mask")
                 while (cursor.moveToNext()) {
-                    val id = cursor.getLong(idIdx)
-                    val name = cursor.getString(nameIdx)
-                    val sortOrder = cursor.getInt(sortIdx)
-                    val createdAt = cursor.getLong(createdIdx)
-                    val mask = if (maskIdx >= 0 && !cursor.isNull(maskIdx)) cursor.getInt(maskIdx) else 0
-                    tabs.add(
-                        SenderTab(
-                            id = id,
-                            name = name,
-                            sortOrder = sortOrder,
-                            createdAt = createdAt,
-                            // A member row is either a sender or a group keyword; the two share the
-                            // table so a tab that mixes both still needs no schema change.
-                            senderAddresses = (membersMap[id] ?: emptySet())
-                                .filterNot { it.startsWith(TAB_KEYWORD_PREFIX) }
-                                .toSet(),
-                            keywords = (membersMap[id] ?: emptySet())
-                                .filter { it.startsWith(TAB_KEYWORD_PREFIX) }
-                                .map { it.removePrefix(TAB_KEYWORD_PREFIX) }
-                                .toSet(),
-                            filterMask = mask
+                    rows.add(
+                        SenderTabRow(
+                            id = cursor.getLong(idIdx),
+                            name = cursor.getString(nameIdx),
+                            sortOrder = cursor.getInt(sortIdx),
+                            createdAt = cursor.getLong(createdIdx),
+                            mask = if (maskIdx >= 0 && !cursor.isNull(maskIdx)) cursor.getInt(maskIdx) else 0
                         )
                     )
                 }
             }
         }
         try {
-            readTabs(arrayOf("id", "name", "sort_order", "created_at", "filter_mask"))
+            readRows(arrayOf("id", "name", "sort_order", "created_at", "filter_mask"))
         } catch (_: Exception) {
             // Very old schema without filter_mask: read the tabs without it.
-            tabs.clear()
+            rows.clear()
             try {
-                readTabs(arrayOf("id", "name", "sort_order", "created_at"))
+                readRows(arrayOf("id", "name", "sort_order", "created_at"))
             } catch (_: Exception) {
                 // Table might not exist yet
             }
         }
-        tabs
+
+        // A row marked as a group is a definition, not a tab: it never appears in the strip.
+        val groupIds = rows.filter { row ->
+            membersMap[row.id].orEmpty().contains(GROUP_MARK)
+        }.map { it.id }.toSet()
+
+        val groupsById = rows.filter { it.id in groupIds }.associate { row ->
+            val members = membersMap[row.id].orEmpty()
+            row.id to RuleGroup(
+                id = row.id,
+                name = row.name,
+                allow = members.filter { it.startsWith(GROUP_ALLOW_PREFIX) }
+                    .map { it.removePrefix(GROUP_ALLOW_PREFIX) }.toSet(),
+                deny = members.filter { it.startsWith(GROUP_DENY_PREFIX) }
+                    .map { it.removePrefix(GROUP_DENY_PREFIX) }.toSet()
+            )
+        }
+
+        val tabs = rows.filterNot { it.id in groupIds }.map { row ->
+            val members = membersMap[row.id].orEmpty()
+            SenderTab(
+                id = row.id,
+                name = row.name,
+                sortOrder = row.sortOrder,
+                createdAt = row.createdAt,
+                // A member row is a sender, a legacy keyword, or one of the reserved markers.
+                senderAddresses = members
+                    .filterNot { it.startsWith(TAB_KEYWORD_PREFIX) || it.startsWith(RESERVED_PREFIX) }
+                    .toSet(),
+                keywords = members.filter { it.startsWith(TAB_KEYWORD_PREFIX) }
+                    .map { it.removePrefix(TAB_KEYWORD_PREFIX) }
+                    .toSet(),
+                filterMask = row.mask,
+                groups = members.filter { it.startsWith(GROUP_USE_PREFIX) }
+                    .mapNotNull { groupsById[it.removePrefix(GROUP_USE_PREFIX).toLongOrNull() ?: -1L] }
+            )
+        }
+        val groups = rows.filter { it.id in groupIds }.mapNotNull { groupsById[it.id] }
+        return tabs to groups
     }
+
+    private data class SenderTabRow(
+        val id: Long,
+        val name: String,
+        val sortOrder: Int,
+        val createdAt: Long,
+        val mask: Int
+    )
+
+    private fun insertMember(db: SQLiteDatabase, tabId: Long, address: String) {
+        db.insertWithOnConflict(
+            "sender_tab_members",
+            null,
+            ContentValues().apply {
+                put("tab_id", tabId)
+                put("address", address)
+            },
+            SQLiteDatabase.CONFLICT_IGNORE
+        )
+    }
+
+    /** Creates a rule group with its allow and deny words. Groups are not shown in the strip. */
+    suspend fun createGroup(
+        name: String,
+        allow: Collection<String>,
+        deny: Collection<String>
+    ): Long {
+        val id = createTab(name)
+        if (id > 0L) setGroupWords(id, allow, deny)
+        return id
+    }
+
+    /** Replaces the allow and deny words of a rule group. */
+    suspend fun setGroupWords(
+        groupId: Long,
+        allow: Collection<String>,
+        deny: Collection<String>
+    ): Boolean = withContext(Dispatchers.IO) {
+        val allowWords = allow.map { it.trim() }.filter { it.isNotBlank() }.distinct()
+        val denyWords = deny.map { it.trim() }.filter { it.isNotBlank() }.distinct()
+        val db = writableDatabase
+        db.beginTransaction()
+        try {
+            db.execSQL(
+                "DELETE FROM sender_tab_members WHERE tab_id = ? AND " +
+                    "(address LIKE ? OR address LIKE ? OR address = ?)",
+                arrayOf(groupId.toString(), GROUP_ALLOW_PREFIX + "%", GROUP_DENY_PREFIX + "%", GROUP_MARK)
+            )
+            insertMember(db, groupId, GROUP_MARK)
+            allowWords.forEach { insertMember(db, groupId, GROUP_ALLOW_PREFIX + it) }
+            denyWords.forEach { insertMember(db, groupId, GROUP_DENY_PREFIX + it) }
+            db.setTransactionSuccessful()
+        } finally {
+            db.endTransaction()
+        }
+        _tabsChanged.value = System.currentTimeMillis()
+        true
+    }
+
+    /** Sets which rule groups a tab is narrowed by. */
+    suspend fun setTabGroups(tabId: Long, groupIds: Collection<Long>): Boolean =
+        withContext(Dispatchers.IO) {
+            val db = writableDatabase
+            db.beginTransaction()
+            try {
+                db.execSQL(
+                    "DELETE FROM sender_tab_members WHERE tab_id = ? AND address LIKE ?",
+                    arrayOf(tabId.toString(), GROUP_USE_PREFIX + "%")
+                )
+                groupIds.distinct().forEach { insertMember(db, tabId, GROUP_USE_PREFIX + it) }
+                db.setTransactionSuccessful()
+            } finally {
+                db.endTransaction()
+            }
+            _tabsChanged.value = System.currentTimeMillis()
+            true
+        }
 
     /**
      * Moves every existing tab [delta] places down the strip.
@@ -1429,8 +1540,9 @@ class RameshDatabaseHelper private constructor(context: Context) :
                 // Only the sender rows: the keyword rows of a rule group are saved separately, and a
                 // tab editor that knows nothing about them must not be able to clear them.
                 db.execSQL(
-                    "DELETE FROM sender_tab_members WHERE tab_id = ? AND address NOT LIKE ?",
-                    arrayOf(tabId.toString(), TAB_KEYWORD_PREFIX + "%")
+                    "DELETE FROM sender_tab_members WHERE tab_id = ? AND address NOT LIKE ? " +
+                        "AND address NOT LIKE ?",
+                    arrayOf(tabId.toString(), TAB_KEYWORD_PREFIX + "%", RESERVED_PREFIX + "%")
                 )
                 for (addr in canonicals) {
                     val cv = ContentValues().apply {
@@ -1540,22 +1652,16 @@ class RameshDatabaseHelper private constructor(context: Context) :
             val isPersian = language == "fa"
             val name = if (isPersian) DEFAULT_GROUP_NAME_FA else DEFAULT_GROUP_NAME_EN
             val now = System.currentTimeMillis()
-            val tabId = db.insert("sender_tabs", null, ContentValues().apply {
+            val groupId = db.insert("sender_tabs", null, ContentValues().apply {
                 put("name", name)
                 put("sort_order", 0)
                 put("created_at", now)
                 put("filter_mask", 0)
             })
-            if (tabId <= 0L) return
+            if (groupId <= 0L) return
+            insertMember(db, groupId, GROUP_MARK)
             for (keyword in DEFAULT_GROUP_KEYWORDS) {
-                db.insertWithOnConflict(
-                    "sender_tab_members", null,
-                    ContentValues().apply {
-                        put("tab_id", tabId)
-                        put("address", TAB_KEYWORD_PREFIX + keyword)
-                    },
-                    SQLiteDatabase.CONFLICT_IGNORE
-                )
+                insertMember(db, groupId, GROUP_ALLOW_PREFIX + keyword)
             }
         } catch (e: SQLiteException) {
             Log.w(TAG, "Could not seed the default group", e)
@@ -1856,6 +1962,15 @@ class RameshDatabaseHelper private constructor(context: Context) :
 
         /** Prefix marking a `sender_tab_members` row as a group keyword instead of a sender. */
         private const val TAB_KEYWORD_PREFIX = "kw:"
+
+        // Rule groups live in the same member table as senders and keywords. Every such marker
+        // starts with '~', which no phone number or sender id can contain, so the sender list
+        // can always be told apart from the rest.
+        private const val RESERVED_PREFIX = "~"
+        private const val GROUP_MARK = "~g"
+        private const val GROUP_ALLOW_PREFIX = "~a:"
+        private const val GROUP_DENY_PREFIX = "~d:"
+        private const val GROUP_USE_PREFIX = "~u:"
 
         private const val DEFAULT_GROUP_NAME_EN = "Bank"
         private const val DEFAULT_GROUP_NAME_FA = "بانک"

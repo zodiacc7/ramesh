@@ -73,6 +73,7 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.key
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -91,6 +92,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.ramesh.sms.R
 import com.ramesh.sms.data.model.FilterAction
 import com.ramesh.sms.data.model.FilterRule
+import com.ramesh.sms.data.model.RuleGroup
 import com.ramesh.sms.data.model.SenderTab
 import com.ramesh.sms.data.model.RuleListType
 import com.ramesh.sms.engine.SmsFilterEngine
@@ -363,8 +365,8 @@ fun FilterStudioScreen(
                     groups = state.groups,
                     onCreate = { name -> viewModel.createGroup(name) },
                     onDelete = { groupId -> viewModel.deleteGroup(groupId) },
-                    onAddKeyword = { groupId, keyword -> viewModel.addGroupKeyword(groupId, keyword) },
-                    onRemoveKeyword = { groupId, keyword -> viewModel.removeGroupKeyword(groupId, keyword) }
+                    onAddWord = { groupId, isDeny, word -> viewModel.addGroupWord(groupId, isDeny, word) },
+                    onRemoveWord = { groupId, isDeny, word -> viewModel.removeGroupWord(groupId, isDeny, word) }
                 )
                 FilterStudioTab.Presets -> PredefinedRulesTab(
                     rules = state.predefinedRules,
@@ -1879,14 +1881,14 @@ fun AddGlobalRuleDialog(
  */
 @Composable
 private fun GroupsTab(
-    groups: List<SenderTab>,
+    groups: List<RuleGroup>,
     onCreate: (String) -> Unit,
     onDelete: (Long) -> Unit,
-    onAddKeyword: (Long, String) -> Unit,
-    onRemoveKeyword: (Long, String) -> Unit
+    onAddWord: (Long, Boolean, String) -> Unit,
+    onRemoveWord: (Long, Boolean, String) -> Unit
 ) {
     var newName by remember { mutableStateOf("") }
-    var pendingDelete by remember { mutableStateOf<SenderTab?>(null) }
+    var pendingDelete by remember { mutableStateOf<RuleGroup?>(null) }
 
     Column(
         modifier = Modifier
@@ -1941,110 +1943,49 @@ private fun GroupsTab(
         }
 
         groups.forEach { group ->
-            var keywordDraft by remember(group.id) { mutableStateOf("") }
-            Card(
-                shape = SquircleCardShape,
-                colors = CardDefaults.cardColors(
-                    containerColor = MaterialTheme.colorScheme.surfaceContainerLow
-                ),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(bottom = 10.dp)
-            ) {
-                Column(modifier = Modifier.padding(14.dp)) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(
-                            text = group.name,
-                            style = MaterialTheme.typography.titleSmall,
-                            fontWeight = FontWeight.Bold,
-                            modifier = Modifier.weight(1f)
-                        )
-                        // The tab strip shows this group, so deleting it here deletes the tab.
-                        IconButton(onClick = { pendingDelete = group }) {
-                            Icon(
-                                imageVector = Icons.Default.DeleteOutline,
-                                contentDescription = stringResource(R.string.filter_groups_delete),
-                                tint = MaterialTheme.colorScheme.error,
-                                modifier = Modifier.size(18.dp)
+            key(group.id) {
+                Card(
+                    shape = SquircleCardShape,
+                    colors = CardDefaults.cardColors(
+                        containerColor = MaterialTheme.colorScheme.surfaceContainerLow
+                    ),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(bottom = 10.dp)
+                ) {
+                    Column(modifier = Modifier.padding(14.dp)) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text(
+                                text = group.name,
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.Bold,
+                                modifier = Modifier.weight(1f)
                             )
-                        }
-                    }
-
-                    if (group.keywords.isEmpty()) {
-                        Text(
-                            text = stringResource(R.string.filter_groups_no_keywords),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.outline
-                        )
-                    } else {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .horizontalScroll(rememberScrollState()),
-                            horizontalArrangement = Arrangement.spacedBy(6.dp)
-                        ) {
-                            group.keywords.sorted().forEach { keyword ->
-                                Surface(
-                                    shape = PillShape,
-                                    color = MaterialTheme.colorScheme.surfaceContainerHigh,
-                                    modifier = Modifier
-                                        .clip(PillShape)
-                                        .clickable { onRemoveKeyword(group.id, keyword) }
-                                ) {
-                                    Row(
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        modifier = Modifier.padding(
-                                            start = 10.dp,
-                                            end = 6.dp,
-                                            top = 4.dp,
-                                            bottom = 4.dp
-                                        )
-                                    ) {
-                                        Text(
-                                            text = keyword,
-                                            style = MaterialTheme.typography.labelMedium
-                                        )
-                                        Icon(
-                                            imageVector = Icons.Default.Close,
-                                            contentDescription = stringResource(
-                                                R.string.filter_groups_remove_keyword, keyword
-                                            ),
-                                            modifier = Modifier
-                                                .padding(start = 4.dp)
-                                                .size(14.dp),
-                                            tint = MaterialTheme.colorScheme.outline
-                                        )
-                                    }
-                                }
+                            IconButton(onClick = { pendingDelete = group }) {
+                                Icon(
+                                    imageVector = Icons.Default.DeleteOutline,
+                                    contentDescription = stringResource(R.string.filter_groups_delete),
+                                    tint = MaterialTheme.colorScheme.error,
+                                    modifier = Modifier.size(18.dp)
+                                )
                             }
                         }
-                    }
 
-                    Spacer(modifier = Modifier.height(8.dp))
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        OutlinedTextField(
-                            value = keywordDraft,
-                            onValueChange = { keywordDraft = it },
-                            placeholder = { Text(stringResource(R.string.filter_groups_keyword_hint)) },
-                            singleLine = true,
-                            shape = SquircleMediumShape,
-                            textStyle = MaterialTheme.typography.bodyMedium,
-                            modifier = Modifier.weight(1f)
+                        GroupWordSection(
+                            title = stringResource(R.string.filter_groups_allow_title),
+                            hint = stringResource(R.string.filter_groups_allow_hint),
+                            words = group.allow,
+                            onAdd = { onAddWord(group.id, false, it) },
+                            onRemove = { onRemoveWord(group.id, false, it) }
                         )
-                        Spacer(modifier = Modifier.width(6.dp))
-                        IconButton(
-                            onClick = {
-                                onAddKeyword(group.id, keywordDraft.trim())
-                                keywordDraft = ""
-                            },
-                            enabled = keywordDraft.isNotBlank()
-                        ) {
-                            Icon(
-                                imageVector = Icons.Default.Add,
-                                contentDescription = stringResource(R.string.filter_groups_add_keyword),
-                                tint = MaterialTheme.colorScheme.primary
-                            )
-                        }
+                        Spacer(modifier = Modifier.height(12.dp))
+                        GroupWordSection(
+                            title = stringResource(R.string.filter_groups_deny_title),
+                            hint = stringResource(R.string.filter_groups_deny_hint),
+                            words = group.deny,
+                            onAdd = { onAddWord(group.id, true, it) },
+                            onRemove = { onRemoveWord(group.id, true, it) }
+                        )
                     }
                 }
             }
@@ -2071,6 +2012,93 @@ private fun GroupsTab(
                 }
             }
         )
+    }
+}
+
+/** One of the two word lists of a group: its words as chips, and a field to add more. */
+@Composable
+private fun GroupWordSection(
+    title: String,
+    hint: String,
+    words: Set<String>,
+    onAdd: (String) -> Unit,
+    onRemove: (String) -> Unit
+) {
+    var draft by remember { mutableStateOf("") }
+
+    Text(
+        text = title,
+        style = MaterialTheme.typography.labelLarge,
+        fontWeight = FontWeight.SemiBold
+    )
+    Text(
+        text = hint,
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant
+    )
+    Spacer(modifier = Modifier.height(6.dp))
+    if (words.isEmpty()) {
+        Text(
+            text = stringResource(R.string.filter_groups_no_keywords),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.outline
+        )
+    } else {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            words.sorted().forEach { word ->
+                Surface(
+                    shape = PillShape,
+                    color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                    modifier = Modifier
+                        .clip(PillShape)
+                        .clickable { onRemove(word) }
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier.padding(start = 10.dp, end = 6.dp, top = 4.dp, bottom = 4.dp)
+                    ) {
+                        Text(text = word, style = MaterialTheme.typography.labelMedium)
+                        Icon(
+                            imageVector = Icons.Default.Close,
+                            contentDescription = stringResource(R.string.filter_groups_remove_keyword, word),
+                            modifier = Modifier.padding(start = 4.dp).size(14.dp),
+                            tint = MaterialTheme.colorScheme.outline
+                        )
+                    }
+                }
+            }
+        }
+    }
+    Spacer(modifier = Modifier.height(8.dp))
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        OutlinedTextField(
+            value = draft,
+            onValueChange = { draft = it },
+            placeholder = { Text(stringResource(R.string.filter_groups_keyword_hint)) },
+            singleLine = true,
+            shape = SquircleMediumShape,
+            textStyle = MaterialTheme.typography.bodyMedium,
+            modifier = Modifier.weight(1f)
+        )
+        Spacer(modifier = Modifier.width(6.dp))
+        IconButton(
+            onClick = {
+                onAdd(draft.trim())
+                draft = ""
+            },
+            enabled = draft.isNotBlank()
+        ) {
+            Icon(
+                imageVector = Icons.Default.Add,
+                contentDescription = stringResource(R.string.filter_groups_add_keyword),
+                tint = MaterialTheme.colorScheme.primary
+            )
+        }
     }
 }
 

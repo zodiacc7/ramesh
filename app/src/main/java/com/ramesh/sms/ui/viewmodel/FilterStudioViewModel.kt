@@ -5,6 +5,7 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.ramesh.sms.data.db.RameshDatabaseHelper
 import com.ramesh.sms.data.model.FilterAction
+import com.ramesh.sms.data.model.RuleGroup
 import com.ramesh.sms.data.model.FilterRule
 import com.ramesh.sms.data.model.PredefinedRules
 import com.ramesh.sms.data.model.RuleCategory
@@ -67,12 +68,10 @@ data class FilterStudioUiState(
     /** Sender used by the full-engine run; blank means "no sender", so sender rules are skipped. */
     val testSender: String = "",
     /**
-     * Rule groups: inbox tabs whose members are chosen by keywords instead of a sender list.
-     *
-     * They are ordinary tabs underneath, which is what makes the group name appear in the tab strip
-     * of the inbox without a second system for it.
+     * Rule groups: named allow and deny word lists. They are not tabs; the tab editor offers them as
+     * filters, so a tab can be narrowed to the conversations a group accepts.
      */
-    val groups: List<SenderTab> = emptyList(),
+    val groups: List<RuleGroup> = emptyList(),
     /**
      * What the real engine would do with [testSender] + [testSampleText], including the sender-only
      * presets (commercial shortcodes, 021 landlines) that a pattern-only test can never reach.
@@ -98,19 +97,15 @@ class FilterStudioViewModel(application: Application) : AndroidViewModel(applica
 
     fun loadGroups() {
         viewModelScope.launch {
-            _uiState.value = _uiState.value.copy(groups = dbHelper.getAllTabs())
+            _uiState.value = _uiState.value.copy(groups = dbHelper.getAllGroups())
         }
     }
 
-    /** Creates a group, which is a tab with keywords on it. */
-    fun createGroup(name: String, keywords: List<String> = emptyList()) {
+    fun createGroup(name: String) {
         val trimmed = name.trim()
         if (trimmed.isEmpty()) return
         viewModelScope.launch {
-            val id = dbHelper.createTab(trimmed, emptyList(), 0, null)
-            if (id > 0L && keywords.isNotEmpty()) {
-                dbHelper.setTabKeywords(id, keywords)
-            }
+            dbHelper.createGroup(trimmed, emptyList(), emptyList())
             loadGroups()
         }
     }
@@ -122,20 +117,25 @@ class FilterStudioViewModel(application: Application) : AndroidViewModel(applica
         }
     }
 
-    fun addGroupKeyword(groupId: Long, keyword: String) {
-        val trimmed = keyword.trim()
+    /** Adds a word to the allow list, or to the deny list when [isDeny] is set. */
+    fun addGroupWord(groupId: Long, isDeny: Boolean, word: String) {
+        val trimmed = word.trim()
         if (trimmed.isEmpty()) return
         viewModelScope.launch {
-            val group = dbHelper.getAllTabs().find { it.id == groupId } ?: return@launch
-            dbHelper.setTabKeywords(groupId, group.keywords + trimmed)
+            val group = _uiState.value.groups.find { it.id == groupId } ?: return@launch
+            val allow = if (isDeny) group.allow else group.allow + trimmed
+            val deny = if (isDeny) group.deny + trimmed else group.deny
+            dbHelper.setGroupWords(groupId, allow, deny)
             loadGroups()
         }
     }
 
-    fun removeGroupKeyword(groupId: Long, keyword: String) {
+    fun removeGroupWord(groupId: Long, isDeny: Boolean, word: String) {
         viewModelScope.launch {
-            val group = dbHelper.getAllTabs().find { it.id == groupId } ?: return@launch
-            dbHelper.setTabKeywords(groupId, group.keywords - keyword)
+            val group = _uiState.value.groups.find { it.id == groupId } ?: return@launch
+            val allow = if (isDeny) group.allow else group.allow - word
+            val deny = if (isDeny) group.deny - word else group.deny
+            dbHelper.setGroupWords(groupId, allow, deny)
             loadGroups()
         }
     }

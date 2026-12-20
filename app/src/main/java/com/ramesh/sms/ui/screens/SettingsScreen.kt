@@ -849,15 +849,6 @@ private fun SettingRow(id: String, s: SettingsScope) {
             showDivider = true
         )
 
-        "show-country-code" -> SettingsSwitchRow(
-            icon = Icons.Default.Dialpad,
-            title = stringResource(R.string.settings_show_country_code),
-            subtitle = stringResource(R.string.settings_show_country_code_sub),
-            checked = state.showCountryCode,
-            onCheckedChange = { enabled -> s.vm.setShowCountryCode(enabled) },
-            showDivider = true
-        )
-
         "send-sound" -> SettingsSwitchRow(
             icon = Icons.Default.VolumeUp,
             title = stringResource(R.string.settings_send_sound),

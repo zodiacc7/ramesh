@@ -69,32 +69,6 @@ class PhoneNumberKeysTest {
     }
 
     @Test
-    fun hidingTheCountryCodeOnlyShortensLocalNumbers() {
-        assertEquals("09121234567", PhoneNumberKeys.toDisplayNumber("+989121234567", "98", false))
-        assertEquals("09121234567", PhoneNumberKeys.toDisplayNumber("00989121234567", "98", false))
-        // A foreign number would be undialable without its code, so it stays as written.
-        assertEquals("+4915123456789", PhoneNumberKeys.toDisplayNumber("+4915123456789", "98", false))
-        // Already local, spaces kept, letters untouched.
-        assertEquals("0912 123 4567", PhoneNumberKeys.toDisplayNumber("0912 123 4567", "98", false))
-        assertEquals("BankMelli", PhoneNumberKeys.toDisplayNumber("BankMelli", "98", false))
-        assertEquals("91000", PhoneNumberKeys.toDisplayNumber("91000", "98", false))
-    }
-
-    @Test
-    fun showingTheCountryCodeChangesNothing() {
-        assertEquals("+989121234567", PhoneNumberKeys.toDisplayNumber("+989121234567", "98", true))
-        assertEquals("+989121234567", PhoneNumberKeys.toDisplayNumber("+989121234567", "", true))
-        // No SIM country known: nothing may be guessed away.
-        assertEquals("+989121234567", PhoneNumberKeys.toDisplayNumber("+989121234567", "", false))
-    }
-
-    @Test
-    fun persianDigitsAreFormattedToo() {
-        // The provider can hand back a number written with Persian digits.
-        assertEquals("09121234567", PhoneNumberKeys.toDisplayNumber("+۹۸۹۱۲۱۲۳۴۵۶۷", "98", false))
-    }
-
-    @Test
     fun isolateDirectionWrapsOnlyNonEmptyText() {
         assertEquals("", PhoneNumberKeys.isolateDirection(""))
         val wrapped = PhoneNumberKeys.isolateDirection("+989121234567")

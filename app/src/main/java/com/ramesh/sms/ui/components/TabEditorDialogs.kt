@@ -1,6 +1,7 @@
 package com.ramesh.sms.ui.components
 
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -55,6 +56,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.ramesh.sms.R
+import com.ramesh.sms.data.model.RuleGroup
 import com.ramesh.sms.data.model.ConversationThread
 import com.ramesh.sms.data.model.SenderTab
 import com.ramesh.sms.data.util.PhoneNumberKeys
@@ -71,8 +73,9 @@ import com.ramesh.sms.theme.SquircleCardShape
 fun TabEditorDialog(
     initialTab: SenderTab?,
     allThreads: List<ConversationThread>,
+    groups: List<RuleGroup>,
     onDismiss: () -> Unit,
-    onSave: (name: String, addresses: List<String>, filterMask: Int) -> Unit
+    onSave: (name: String, addresses: List<String>, filterMask: Int, groupIds: List<Long>) -> Unit
 ) {
     // Keyed on the tab id only, so background refreshes of the inbox never reset what the
     // user has typed or toggled in the dialog.
@@ -81,6 +84,9 @@ fun TabEditorDialog(
     var name by remember(stableKey) { mutableStateOf(initialTab?.name.orEmpty()) }
     var mask by remember(stableKey) { mutableStateOf(initialTab?.filterMask ?: 0) }
     var searchQuery by remember(stableKey) { mutableStateOf("") }
+    var selectedGroups by remember(stableKey) {
+        mutableStateOf(initialTab?.groups?.map { it.id }?.toSet() ?: emptySet<Long>())
+    }
 
     val senders = remember(allThreads) {
         allThreads.distinctBy { PhoneNumberKeys.canonical(it.address) }
@@ -114,7 +120,7 @@ fun TabEditorDialog(
     }
 
     val selectedCount = selection.count { it.value }
-    val canSave = name.isNotBlank() && (selectedCount > 0 || mask != 0)
+    val canSave = name.isNotBlank() && (selectedCount > 0 || mask != 0 || selectedGroups.isNotEmpty())
 
     Dialog(
         onDismissRequest = onDismiss,
@@ -199,6 +205,29 @@ fun TabEditorDialog(
                             toggleFilter(SenderTab.MASK_NON_CONTACTS_ONLY, SenderTab.MASK_CONTACTS_ONLY)
                         }
                     )
+                }
+                // Rule groups from Filter Studio sit in the same row of choices. Each selected one
+                // narrows the tab, the same way Spam or Contacts does.
+                if (groups.isNotEmpty()) {
+                    Spacer(modifier = Modifier.height(6.dp))
+                    Row(
+                        modifier = Modifier.horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        groups.forEach { group ->
+                            EditorChip(
+                                label = group.name,
+                                selected = group.id in selectedGroups,
+                                onClick = {
+                                    selectedGroups = if (group.id in selectedGroups) {
+                                        selectedGroups - group.id
+                                    } else {
+                                        selectedGroups + group.id
+                                    }
+                                }
+                            )
+                        }
+                    }
                 }
 
                 Spacer(modifier = Modifier.height(14.dp))
@@ -296,7 +325,7 @@ fun TabEditorDialog(
                                 selection = selection,
                                 existing = initialTab?.senderAddresses.orEmpty()
                             )
-                            onSave(name.trim(), addresses, mask)
+                            onSave(name.trim(), addresses, mask, selectedGroups.toList())
                         },
                         enabled = canSave
                     ) {

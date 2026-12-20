@@ -43,14 +43,6 @@ interface UserPreferences {
     /** Whether the Jalali calendar is used only inside chats or everywhere in the app. */
     var jalaliScope: JalaliScope
 
-    /**
-     * Show the country code in front of a number (+98912… rather than 0912…).
-     *
-     * Off only reformats numbers that carry the phone's own country code; foreign numbers keep what
-     * the sender wrote, because dropping their code would make them undialable.
-     */
-    var showCountryCode: Boolean
-
     /** Play the message tone when a message leaves the phone. */
     var sendSound: Boolean
 
@@ -171,11 +163,6 @@ class AppPreferences(
             prefs.edit().putBoolean(KEY_SHOW_SIM_BADGE, value).apply()
         }
 
-    override var showCountryCode: Boolean
-        get() = prefs.getBoolean(KEY_SHOW_COUNTRY_CODE, true)
-        set(value) {
-            prefs.edit().putBoolean(KEY_SHOW_COUNTRY_CODE, value).apply()
-        }
 
     override var sendSound: Boolean
         get() = prefs.getBoolean(KEY_SEND_SOUND, false)
@@ -225,7 +212,6 @@ class AppPreferences(
         const val KEY_LOCK_SCREEN_PRIVACY = "lock_screen_privacy"
         const val KEY_APP_LANGUAGE = "app_language"
         const val KEY_SHOW_SIM_BADGE = "show_sim_badge"
-        const val KEY_SHOW_COUNTRY_CODE = "show_country_code"
         const val KEY_SEND_SOUND = "send_sound"
         const val KEY_DELIVERY_SOUND = "delivery_sound"
         const val KEY_CONTACT_NAMES_IN_MESSAGES = "contact_names_in_messages"
