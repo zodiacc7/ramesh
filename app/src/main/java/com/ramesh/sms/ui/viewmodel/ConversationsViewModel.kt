@@ -512,16 +512,30 @@ class ConversationsViewModel(
      */
     fun setConversationPinned(threadId: Long, pinned: Boolean) {
         val current = _uiState.value
-        val pins = if (pinned) current.pinnedThreadIds + threadId else current.pinnedThreadIds - threadId
-        _uiState.value = current.copy(
-            pinnedThreadIds = pins,
-            threads = withPinnedFlags(current.threads, pins),
-            filteredThreads = filterThreads(
-                threads = withPinnedFlags(current.threads, pins),
-                query = current.searchQuery.trim()
-            )
-        )
+        // A new pin goes to the top, the same as the stored pin time (newest first).
+        val pins = if (pinned) setOf(threadId) + current.pinnedThreadIds else current.pinnedThreadIds - threadId
+        applyPins(pins)
         viewModelScope.launch { repository.setThreadPinned(threadId, pinned) }
+    }
+
+    /** Moves a pinned conversation one place up or down among the other pinned conversations. */
+    fun movePinned(threadId: Long, up: Boolean) {
+        val order = _uiState.value.pinnedThreadIds.toMutableList()
+        val index = order.indexOf(threadId)
+        val other = if (up) index - 1 else index + 1
+        if (index < 0 || other !in order.indices) return
+        java.util.Collections.swap(order, index, other)
+        applyPins(LinkedHashSet(order))
+        viewModelScope.launch { repository.movePinnedThread(threadId, up) }
+    }
+
+    private fun applyPins(pins: Set<Long>) {
+        val current = _uiState.value
+        val flagged = withPinnedFlags(current.threads, pins)
+        _uiState.value = current.copy(pinnedThreadIds = pins, threads = flagged)
+        _uiState.value = _uiState.value.copy(
+            filteredThreads = filterThreads(threads = flagged, query = current.searchQuery.trim())
+        )
     }
 
     private fun filterThreads(
@@ -556,8 +570,17 @@ class ConversationsViewModel(
         }
         // Pinned first: a stable sort leaves every other row exactly where it was, so nothing about
         // the date order, the tab filter or the search results changes.
+        // Pinned rows follow their pin order (top pin first); the rest keep the date order.
+        val pinRank = _uiState.value.pinnedThreadIds.withIndex().associate { it.value to it.index }
         fun pinnedFirst(list: List<ConversationThread>): List<ConversationThread> =
-            if (list.any { it.isPinned }) list.sortedByDescending { it.isPinned } else list
+            if (list.any { it.isPinned }) {
+                list.sortedWith(
+                    compareByDescending<ConversationThread> { it.isPinned }
+                        .thenBy { pinRank[it.threadId] ?: Int.MAX_VALUE }
+                )
+            } else {
+                list
+            }
 
         if (query.isBlank()) return pinnedFirst(simFiltered)
         return pinnedFirst(simFiltered.filter {
@@ -960,12 +983,13 @@ class ConversationsViewModel(
         addresses: Collection<String> = emptyList(),
         filterMask: Int = 0,
         groupIds: Collection<Long> = emptyList(),
+        negatedGroupIds: Collection<Long> = emptyList(),
         onCreated: (Long) -> Unit = {}
     ) {
         viewModelScope.launch {
             val id = repository.createTab(name, addresses, filterMask)
             if (id != -1L) {
-                if (groupIds.isNotEmpty()) repository.setTabGroups(id, groupIds)
+                if (groupIds.isNotEmpty()) repository.setTabGroups(id, groupIds, negatedGroupIds)
                 loadTabs()
                 selectTab(id)
                 onCreated(id)
@@ -983,13 +1007,14 @@ class ConversationsViewModel(
         name: String,
         addresses: Collection<String>,
         filterMask: Int,
-        groupIds: Collection<Long>
+        groupIds: Collection<Long>,
+        negatedGroupIds: Collection<Long> = emptyList()
     ) {
         viewModelScope.launch {
             repository.updateTabName(tabId, name)
             repository.setTabSenders(tabId, addresses)
             repository.updateTabFilterMask(tabId, filterMask)
-            repository.setTabGroups(tabId, groupIds)
+            repository.setTabGroups(tabId, groupIds, negatedGroupIds)
             val tabs = repository.getAllTabs()
             val groups = repository.getAllGroups()
             val current = _uiState.value

@@ -108,6 +108,12 @@ import com.ramesh.sms.ui.util.contentAware
 import com.ramesh.sms.ui.viewmodel.DecidedSender
 import com.ramesh.sms.ui.viewmodel.FilterStudioUiState
 import com.ramesh.sms.ui.viewmodel.FilterStudioViewModel
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.focus.onFocusChanged
+import kotlinx.coroutines.launch
 
 private enum class FilterStudioTab { Playground, Allowlist, Blocklist, Groups, Presets, Decisions }
 
@@ -1895,6 +1901,9 @@ private fun GroupsTab(
     Column(
         modifier = Modifier
             .fillMaxSize()
+            // The keyboard takes its part of the screen, so the scrollable area ends above it and a
+            // focused field can be scrolled into view (see scrollIntoViewOnFocus).
+            .imePadding()
             .verticalScroll(rememberScrollState())
             .padding(16.dp)
     ) {
@@ -1918,7 +1927,7 @@ private fun GroupsTab(
                 placeholder = { Text(stringResource(R.string.filter_groups_name_hint)) },
                 singleLine = true,
                 shape = SquircleMediumShape,
-                modifier = Modifier.weight(1f)
+                modifier = Modifier.weight(1f).scrollIntoViewOnFocus()
             )
             Spacer(modifier = Modifier.width(8.dp))
             FilledTonalButton(
@@ -2015,6 +2024,21 @@ private fun GroupsTab(
             }
         )
     }
+}
+
+/**
+ * Scrolls the field into view when it gets focus, so a field low on the screen is not hidden
+ * behind the keyboard.
+ */
+@Composable
+private fun Modifier.scrollIntoViewOnFocus(): Modifier {
+    val requester = remember { BringIntoViewRequester() }
+    val scope = rememberCoroutineScope()
+    return this
+        .bringIntoViewRequester(requester)
+        .onFocusChanged { focus ->
+            if (focus.isFocused) scope.launch { requester.bringIntoView() }
+        }
 }
 
 /** One of the two word lists of a group: its words as chips, and a field to add more. */
@@ -2115,7 +2139,7 @@ private fun GroupWordSection(
             singleLine = true,
             shape = SquircleMediumShape,
             textStyle = MaterialTheme.typography.bodyMedium,
-            modifier = Modifier.weight(1f)
+            modifier = Modifier.weight(1f).scrollIntoViewOnFocus()
         )
         Spacer(modifier = Modifier.width(6.dp))
         IconButton(

@@ -349,14 +349,14 @@ object PredefinedRules {
             FilterRule(
                 id = -26,
                 name = "Spam URL Links",
-                pattern = "(?i)(https?://)?([a-z0-9-]+\\.)*(?:(l\\.snpy\\.ir|i\\.jabama\\.me|i\\.weurl\\.co|zbl\\.io|danaplus\\.net|payment\\.samantel\\.ir/(package|Services))(?:[/?#]\\S*)?|my\\.irancell\\.ir/dlp\\S*[?&]id=(gift|prop)\\S*)",
+                pattern = "(?i)(https?://)?([a-z0-9-]+\\.)*(?:(l\\.snpy\\.ir|i\\.jabama\\.me|i\\.weurl\\.co|zbl\\.io|adtrace\\.io|danaplus\\.net|payment\\.samantel\\.ir/(package|Services))(?:[/?#]\\S*)?|my\\.irancell\\.ir/dlp\\S*[?&]id=(gift|prop)\\S*)",
                 isRegex = true,
                 action = FilterAction.SPAM,
                 listType = RuleListType.BLOCKLIST,
                 isEnabled = true,
                 isPredefined = true,
                 category = RuleCategory.SPAM_KEYWORD,
-                description = "Blocks spam and promotional URLs with optional https, subdomains, paths, and queries: l.snpy.ir, i.jabama.me, i.weurl.co, zbl.io, my.irancell.ir/dlp?id=gift, payment.samantel.ir/package"
+                description = "Blocks spam and promotional URLs with optional https, subdomains, paths, and queries: l.snpy.ir, i.jabama.me, i.weurl.co, zbl.io, adtrace.io, my.irancell.ir/dlp?id=gift, payment.samantel.ir/package"
             ),
             FilterRule(
                 id = -27,

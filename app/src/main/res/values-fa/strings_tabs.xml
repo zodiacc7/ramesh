@@ -15,6 +15,7 @@
     <string name="tab_editor_hint_ok">این تب گفتگوهایی را نشان می‌دهد که با فرستنده‌ها و فیلترهای انتخاب‌شده هم‌خوانی دارند.</string>
     <string name="tab_editor_hint_need">حداقل یک فرستنده یا یک فیلتر انتخاب کنید.</string>
     <string name="tab_cancel">انصراف</string>
+    <string name="tab_group_not">به‌جز %1$s</string>
     <string name="tab_save">ذخیره</string>
     <string name="tab_row_edit">ویرایش تب</string>
     <string name="tab_row_edit_desc">نام، فرستنده‌ها و فیلترها</string>

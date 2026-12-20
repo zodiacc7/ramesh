@@ -39,7 +39,11 @@ fun threadMatchesTab(thread: ConversationThread, tab: SenderTab): Boolean {
     // Rule groups picked in the tab editor: each one narrows the tab, like the spam and contact
     // filters below, so two groups together keep only what both accept.
     if (hasGroups) {
-        if (!tab.groups.all { it.accepts(thread.contactName, thread.address, thread.snippet) }) return false
+        // A "Not" group inverts its verdict: it keeps the conversations the group would reject.
+        val passes = tab.groups.all { group ->
+            group.accepts(thread.contactName, thread.address, thread.snippet) != (group.id in tab.negatedGroupIds)
+        }
+        if (!passes) return false
     }
 
     // Spam state: the two flags cancel each other out (no restriction).

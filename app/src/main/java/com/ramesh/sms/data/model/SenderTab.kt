@@ -18,7 +18,9 @@ data class SenderTab(
     /** Bit mask built from [MASK_SPAM_ONLY] and friends; 0 means "no extra filter". */
     val filterMask: Int = 0,
     /** Rule groups this tab is narrowed by. All of them have to accept a conversation. */
-    val groups: List<RuleGroup> = emptyList()
+    val groups: List<RuleGroup> = emptyList(),
+    /** Ids from [groups] that are used as a "Not" group: a conversation the group accepts is left out. */
+    val negatedGroupIds: Set<Long> = emptySet()
 ) {
     val spamOnly: Boolean get() = filterMask and MASK_SPAM_ONLY != 0
     val nonSpamOnly: Boolean get() = filterMask and MASK_NON_SPAM_ONLY != 0

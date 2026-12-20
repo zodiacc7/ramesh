@@ -59,6 +59,8 @@ import androidx.compose.material.icons.filled.DeleteOutline
 import androidx.compose.material.icons.filled.Deselect
 import androidx.compose.material.icons.filled.DriveFileMove
 import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.FolderOpen
 import androidx.compose.material.icons.filled.MarkChatRead
 import androidx.compose.material.icons.filled.Search
@@ -997,6 +999,25 @@ fun ConversationsScreen(
                         threadOptions = null
                         viewModel.setConversationPinned(thread.threadId, !thread.isPinned)
                     }
+                    if (thread.isPinned && state.pinnedThreadIds.size > 1) {
+                        val pinIndex = state.pinnedThreadIds.indexOf(thread.threadId)
+                        if (pinIndex > 0) {
+                            ConversationActionRow(
+                                icon = Icons.Default.KeyboardArrowUp,
+                                label = stringResource(R.string.inbox_pin_move_up)
+                            ) {
+                                viewModel.movePinned(thread.threadId, up = true)
+                            }
+                        }
+                        if (pinIndex in 0 until state.pinnedThreadIds.size - 1) {
+                            ConversationActionRow(
+                                icon = Icons.Default.KeyboardArrowDown,
+                                label = stringResource(R.string.inbox_pin_move_down)
+                            ) {
+                                viewModel.movePinned(thread.threadId, up = false)
+                            }
+                        }
+                    }
                     ConversationActionRow(
                         icon = Icons.Default.SelectAll,
                         label = stringResource(R.string.inbox_select_messages)
@@ -1022,9 +1043,9 @@ fun ConversationsScreen(
                 allThreads = state.threads,
                 groups = state.groups,
                 onDismiss = { tabEditorId = null },
-                onSave = { name, addresses, filterMask, groupIds ->
+                onSave = { name, addresses, filterMask, groupIds, negatedGroupIds ->
                     if (liveTab == null) {
-                        viewModel.createTab(name, addresses, filterMask, groupIds) {
+                        viewModel.createTab(name, addresses, filterMask, groupIds, negatedGroupIds) {
                             Toast.makeText(
                                 context,
                                 context.getString(R.string.inbox_tab_created, name),
@@ -1032,7 +1053,7 @@ fun ConversationsScreen(
                             ).show()
                         }
                     } else {
-                        viewModel.saveTab(liveTab.id, name, addresses, filterMask, groupIds)
+                        viewModel.saveTab(liveTab.id, name, addresses, filterMask, groupIds, negatedGroupIds)
                         Toast.makeText(
                             context,
                             context.getString(R.string.inbox_tab_saved, name),
