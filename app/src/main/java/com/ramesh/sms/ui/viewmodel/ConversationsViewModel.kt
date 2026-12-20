@@ -100,8 +100,8 @@ data class ConversationsUiState(
     val showContactNamesInMessages: Boolean = false,
     /** Whether the built-in "All" tab is part of the strip. */
     val showAllTab: Boolean = true,
-    /** Conversations held at the top of the list. Local only - see [pinnedThreadIds] usage. */
-    val pinnedThreadIds: Set<Long> = emptySet()
+    /** Conversations held at the top of the list. Local only - see [pinnedThreadIds]. */
+    val pinnedThreadIds: Set<Long> = emptySet(),
     /** Changes whenever a delete request came back from the provider empty handed. */
     val deleteFailureTick: Long = 0L
 )

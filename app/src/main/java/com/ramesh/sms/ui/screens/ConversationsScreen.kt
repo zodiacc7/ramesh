@@ -64,7 +64,6 @@ import androidx.compose.material.icons.filled.MarkChatRead
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.SelectAll
 import androidx.compose.material.icons.filled.PushPin
-import androidx.compose.material.icons.filled.PinOff
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Shield
 import androidx.compose.material.icons.filled.Tune
@@ -997,7 +996,7 @@ fun ConversationsScreen(
                         }
                     }
                     ConversationActionRow(
-                        icon = if (thread.isPinned) Icons.Default.PinOff else Icons.Default.PushPin,
+                        icon = Icons.Default.PushPin,
                         label = stringResource(
                             if (thread.isPinned) R.string.inbox_unpin else R.string.inbox_pin
                         )

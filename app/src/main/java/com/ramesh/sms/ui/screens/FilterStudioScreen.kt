@@ -98,6 +98,7 @@ import com.ramesh.sms.theme.PillShape
 import com.ramesh.sms.theme.SquircleCardShape
 import com.ramesh.sms.theme.SquircleMediumShape
 import com.ramesh.sms.theme.TagShape
+import com.ramesh.sms.ui.components.SearchField
 import com.ramesh.sms.ui.util.applicationViewModel
 import com.ramesh.sms.ui.util.contentAware
 import com.ramesh.sms.ui.viewmodel.DecidedSender
@@ -2094,7 +2095,7 @@ private fun DecisionsTab(
     Column(modifier = Modifier.fillMaxSize()) {
         SearchField(
             query = query,
-            onValueChange = { query = it },
+            onQueryChange = { query = it },
             hint = stringResource(R.string.filter_decisions_search)
         )
         if (filtered.isEmpty()) {
