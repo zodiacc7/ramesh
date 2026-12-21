@@ -289,6 +289,33 @@ fun ConversationsScreen(
     var pinDragSettleBase by remember { mutableStateOf<Int?>(null) }
     val pinDragSlop = LocalViewConfiguration.current.touchSlop
     /** Drag handlers of one pinned row (null for the others); shared by the search and the inbox list. */
+    // A refused provider write used to look like "the swipe does nothing"; surface it instead.
+    LaunchedEffect(state.deleteFailureTick) {
+        if (state.deleteFailureTick > 0L) {
+            Toast.makeText(context, R.string.inbox_delete_failed, Toast.LENGTH_LONG).show()
+        }
+    }
+
+    val requestDeleteConversation: (ConversationThread) -> Unit = { thread ->
+        viewModel.requestDeleteConversation(thread.threadId)
+    }
+
+    BackHandler(enabled = isSelectionMode) {
+        viewModel.clearSelection()
+    }
+    BackHandler(enabled = isSearchOpen && !isSelectionMode) {
+        viewModel.onSearchQueryChanged("")
+        isSearchOpen = false
+    }
+
+    // The list remembers where it was per tab, so closing a chat lands back on the conversation
+    // that was opened; it only jumps to the first row when the tab itself changed.
+    val initialScrollIndex = remember(viewModel, state.selectedTabId) {
+        viewModel.inboxScrollIndex(state.selectedTabId)
+    }
+    val inboxListState = remember(initialScrollIndex) {
+        LazyListState(firstVisibleItemIndex = initialScrollIndex)
+    }
     val pinDragFor: (ConversationThread) -> PinDragHandlers? = { thread ->
         if (thread.isPinned) {
             PinDragHandlers(
@@ -350,33 +377,6 @@ fun ConversationsScreen(
         }
     }
 
-    // A refused provider write used to look like "the swipe does nothing"; surface it instead.
-    LaunchedEffect(state.deleteFailureTick) {
-        if (state.deleteFailureTick > 0L) {
-            Toast.makeText(context, R.string.inbox_delete_failed, Toast.LENGTH_LONG).show()
-        }
-    }
-
-    val requestDeleteConversation: (ConversationThread) -> Unit = { thread ->
-        viewModel.requestDeleteConversation(thread.threadId)
-    }
-
-    BackHandler(enabled = isSelectionMode) {
-        viewModel.clearSelection()
-    }
-    BackHandler(enabled = isSearchOpen && !isSelectionMode) {
-        viewModel.onSearchQueryChanged("")
-        isSearchOpen = false
-    }
-
-    // The list remembers where it was per tab, so closing a chat lands back on the conversation
-    // that was opened; it only jumps to the first row when the tab itself changed.
-    val initialScrollIndex = remember(viewModel, state.selectedTabId) {
-        viewModel.inboxScrollIndex(state.selectedTabId)
-    }
-    val inboxListState = remember(initialScrollIndex) {
-        LazyListState(firstVisibleItemIndex = initialScrollIndex)
-    }
     val currentTabId = rememberUpdatedState(state.selectedTabId)
     DisposableEffect(inboxListState) {
         onDispose {
