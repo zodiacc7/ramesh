@@ -282,7 +282,7 @@ object SettingsCatalog {
             listOf("report", "trace", "گزارش خطا", "کرش")
         ),
         SettingEntry(
-            "test-notification", SettingsSection.ABOUT, "tools",
+            "test-notification", SettingsSection.NOTIFY, "notify",
             R.string.settings_test_notification, R.string.settings_test_notification_sub,
             listOf("sound", "debug", "تست اعلان", "نوتیفیکیشن آزمایشی")
         ),
@@ -321,7 +321,7 @@ object SettingsCatalog {
         ),
         SettingsBlock(
             "notify", R.string.settings_notifications_header, R.string.settings_notifications_sub,
-            listOf("delete-action", "copy-codes", "delivery", "send-sound", "delivery-sound", "lock-screen")
+            listOf("delete-action", "copy-codes", "delivery", "send-sound", "delivery-sound", "lock-screen", "test-notification")
         ),
         SettingsBlock(
             "spam-rules", R.string.settings_spam_rules_header, R.string.settings_spam_rules_sub,
@@ -345,7 +345,7 @@ object SettingsCatalog {
         ),
         SettingsBlock(
             "tools", R.string.settings_tools_header, R.string.settings_tools_sub,
-            listOf("test-notification", "restore-look")
+            listOf("restore-look")
         )
     )
 

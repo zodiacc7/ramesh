@@ -621,10 +621,11 @@ fun ChatScreen(
                                     .matchParentSize()
                                     .border(
                                         width = 1.dp,
-                                        color = MaterialTheme.colorScheme.primary.copy(alpha = 0.35f),
+                                        // Tertiary, not the send colour (primary), so the delay reads as its own state.
+                                        color = MaterialTheme.colorScheme.tertiary.copy(alpha = 0.5f),
                                         shape = InputBarShape
                                     )
-                                    .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.08f))
+                                    .background(MaterialTheme.colorScheme.tertiary.copy(alpha = 0.08f))
                             )
                             // Always left to right, whatever the text direction of the message: the
                             // fill is the clock, and a clock does not run backwards for Persian.
@@ -634,7 +635,7 @@ fun ChatScreen(
                                         modifier = Modifier
                                             .fillMaxHeight()
                                             .fillMaxWidth(sendFill.value)
-                                            .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.3f))
+                                            .background(MaterialTheme.colorScheme.tertiary.copy(alpha = 0.3f))
                                     )
                                 }
                             }
