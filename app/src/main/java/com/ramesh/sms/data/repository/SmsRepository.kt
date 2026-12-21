@@ -268,9 +268,10 @@ class SmsRepository(
                 )
             }
 
-            dbHelper.replaceCachedThreads(threads)
+            val listed = mergeSameNumberThreads(threads)
+            dbHelper.replaceCachedThreads(listed)
             ThreadsLoadResult(
-                threads = threads,
+                threads = listed,
                 pendingSpamMarks = evaluator.pendingMarks.toList()
             )
         } catch (e: Exception) {
@@ -278,6 +279,47 @@ class SmsRepository(
             // Keep the last good snapshot on screen instead of an empty inbox.
             ThreadsLoadResult(getCachedThreads(), emptyList())
         }
+    }
+
+    /**
+     * Every provider thread of the same phone number. `09123456789` and `989123456789` are one
+     * contact, but the provider can keep them as two threads; the list and the chat treat them as one.
+     */
+    private fun sameNumberThreadIds(threadId: Long, address: String): List<Long> {
+        if (address.isBlank()) return listOf(threadId)
+        val target = PhoneNumberKeys.canonical(address)
+        val rows = readThreadRows() ?: return listOf(threadId)
+        val canonicalAddresses = loadCanonicalAddressMap()
+        val ids = rows.filter {
+            PhoneNumberKeys.canonical(resolveRecipientAddress(it.recipientIds, canonicalAddresses)) == target
+        }.map { it.threadId }
+        return (ids + threadId).distinct()
+    }
+
+    /**
+     * Shows one row per phone number. The newest thread stands for the group; counts and flags are
+     * combined so nothing from the other thread is lost.
+     */
+    private fun mergeSameNumberThreads(threads: List<ConversationThread>): List<ConversationThread> {
+        val groups = threads.groupBy { PhoneNumberKeys.canonical(it.address) }
+        if (groups.size == threads.size) return threads
+        return groups.values.map { group ->
+            if (group.size == 1) return@map group.single()
+            val newest = group.maxByOrNull { it.date } ?: group.first()
+            newest.copy(
+                messageCount = group.sumOf { it.messageCount },
+                unreadCount = group.sumOf { it.unreadCount },
+                normalUnreadCount = group.sumOf { it.normalUnreadCount },
+                newSpamCount = group.maxOf { it.newSpamCount },
+                hasSpam = group.any { it.hasSpam },
+                isUnreadSpam = group.any { it.isUnreadSpam },
+                spamOnly = group.all { it.spamOnly },
+                isPinned = group.any { it.isPinned },
+                contactName = newest.contactName ?: group.firstNotNullOfOrNull { it.contactName },
+                photoUri = newest.photoUri ?: group.firstNotNullOfOrNull { it.photoUri },
+                contactLookupUri = newest.contactLookupUri ?: group.firstNotNullOfOrNull { it.contactLookupUri }
+            )
+        }.sortedByDescending { it.date }
     }
 
     /**
@@ -504,12 +546,14 @@ class SmsRepository(
         val selection: String
         val selectionArgs: Array<String>
         if (effectiveThreadId > 0) {
+            val threadArgs = sameNumberThreadIds(effectiveThreadId, address).map { it.toString() }
+            val inClause = threadArgs.joinToString(",") { "?" }
             if (beforeDate != null) {
-                selection = "${Telephony.Sms.THREAD_ID} = ? AND ${Telephony.Sms.DATE} < ?"
-                selectionArgs = arrayOf(effectiveThreadId.toString(), beforeDate.toString())
+                selection = "${Telephony.Sms.THREAD_ID} IN ($inClause) AND ${Telephony.Sms.DATE} < ?"
+                selectionArgs = (threadArgs + beforeDate.toString()).toTypedArray()
             } else {
-                selection = "${Telephony.Sms.THREAD_ID} = ?"
-                selectionArgs = arrayOf(effectiveThreadId.toString())
+                selection = "${Telephony.Sms.THREAD_ID} IN ($inClause)"
+                selectionArgs = threadArgs.toTypedArray()
             }
         } else {
             val candidateAddrs = (PhoneNumberKeys.keys(address) + address).filter { it.isNotBlank() }.distinct()
@@ -825,7 +869,9 @@ class SmsRepository(
     }
 
     suspend fun markThreadRead(threadId: Long) = withContext(Dispatchers.IO) {
-        markThreadsRead(listOf(threadId))
+        val address = dbHelper.getCachedThreadAddresses(listOf(threadId))[threadId]?.takeIf { it.isNotBlank() }
+            ?: lookupSmsAddressForThread(threadId)
+        markThreadsRead(sameNumberThreadIds(threadId, address))
     }
 
     suspend fun markThreadsRead(threadIds: Collection<Long>) = withContext(Dispatchers.IO) {
@@ -1206,7 +1252,11 @@ class SmsRepository(
         return recipientIds
     }
 
-    suspend fun deleteThread(threadId: Long): Boolean = deleteThreads(listOf(threadId))
+    suspend fun deleteThread(threadId: Long): Boolean = withContext(Dispatchers.IO) {
+        val address = dbHelper.getCachedThreadAddresses(listOf(threadId))[threadId]?.takeIf { it.isNotBlank() }
+            ?: lookupSmsAddressForThread(threadId)
+        deleteThreads(sameNumberThreadIds(threadId, address))
+    }
 
     suspend fun deleteThreads(threadIds: Collection<Long>): Boolean = withContext(Dispatchers.IO) {
         if (threadIds.isEmpty()) return@withContext false

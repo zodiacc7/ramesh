@@ -288,7 +288,7 @@ fun ConversationsScreen(
     var pinDragMoved by remember { mutableStateOf(false) }
     var pinDragSettleBase by remember { mutableStateOf<Int?>(null) }
     val pinDragSlop = LocalViewConfiguration.current.touchSlop
-
+    /** Drag handlers of one pinned row (null for the others); shared by the search and the inbox list. */
     // A refused provider write used to look like "the swipe does nothing"; surface it instead.
     LaunchedEffect(state.deleteFailureTick) {
         if (state.deleteFailureTick > 0L) {
@@ -316,6 +316,67 @@ fun ConversationsScreen(
     val inboxListState = remember(initialScrollIndex) {
         LazyListState(firstVisibleItemIndex = initialScrollIndex)
     }
+    val pinDragFor: (ConversationThread) -> PinDragHandlers? = { thread ->
+        if (thread.isPinned) {
+            PinDragHandlers(
+                                                    isDragged = pinDragId == thread.threadId,
+                                                    offset = pinDragOffset,
+                                                    onStart = {
+                                                        pinDragId = thread.threadId
+                                                        pinDragOffset = 0f
+                                                        pinDragTravel = 0f
+                                                        pinDragMoved = false
+                                                        pinDragSettleBase = null
+                                                    },
+                                                    onDrag = { dy ->
+                                                        pinDragOffset += dy
+                                                        pinDragTravel += abs(dy)
+                                                        val pins = state.pinnedThreadIds.toList()
+                                                        val index = pins.indexOf(thread.threadId)
+                                                        val items = inboxListState.layoutInfo.visibleItemsInfo
+                                                        val me = items.find { it.key == "thread_${thread.threadId}" }
+                                                        val settleBase = pinDragSettleBase
+                                                        if (index >= 0 && me != null &&
+                                                            (settleBase == null || me.offset != settleBase)
+                                                        ) {
+                                                            pinDragSettleBase = null
+                                                            val center = me.offset + me.size / 2f + pinDragOffset
+                                                            val above = pins.getOrNull(index - 1)?.let { id ->
+                                                                items.find { it.key == "thread_$id" }
+                                                            }
+                                                            val below = pins.getOrNull(index + 1)?.let { id ->
+                                                                items.find { it.key == "thread_$id" }
+                                                            }
+                                                            if (above != null && center < above.offset + above.size / 2f) {
+                                                                viewModel.movePinned(thread.threadId, up = true)
+                                                                pinDragOffset += above.size
+                                                                pinDragMoved = true
+                                                                pinDragSettleBase = me.offset
+                                                            } else if (below != null && center > below.offset + below.size / 2f) {
+                                                                viewModel.movePinned(thread.threadId, up = false)
+                                                                pinDragOffset -= below.size
+                                                                pinDragMoved = true
+                                                                pinDragSettleBase = me.offset
+                                                            }
+                                                        }
+                                                    },
+                                                    onEnd = {
+                                                        // A long press that did not move the row opens the options.
+                                                        if (!pinDragMoved && pinDragTravel < pinDragSlop) {
+                                                            threadOptions = thread
+                                                        }
+                                                        pinDragId = null
+                                                        pinDragOffset = 0f
+                                                        pinDragTravel = 0f
+                                                        pinDragMoved = false
+                                                        pinDragSettleBase = null
+                                                    }
+                                                )
+        } else {
+            null
+        }
+    }
+
     val currentTabId = rememberUpdatedState(state.selectedTabId)
     DisposableEffect(inboxListState) {
         onDispose {
@@ -794,64 +855,7 @@ fun ConversationsScreen(
                                             )
                                         },
                                         onLongClick = { threadOptions = thread },
-                                        pinDrag = if (thread.isPinned) {
-                                            PinDragHandlers(
-                                                isDragged = pinDragId == thread.threadId,
-                                                offset = pinDragOffset,
-                                                onStart = {
-                                                    pinDragId = thread.threadId
-                                                    pinDragOffset = 0f
-                                                    pinDragTravel = 0f
-                                                    pinDragMoved = false
-                                                    pinDragSettleBase = null
-                                                },
-                                                onDrag = { dy ->
-                                                    pinDragOffset += dy
-                                                    pinDragTravel += abs(dy)
-                                                    val pins = state.pinnedThreadIds.toList()
-                                                    val index = pins.indexOf(thread.threadId)
-                                                    val items = inboxListState.layoutInfo.visibleItemsInfo
-                                                    val me = items.find { it.key == "thread_${thread.threadId}" }
-                                                    val settleBase = pinDragSettleBase
-                                                    if (index >= 0 && me != null &&
-                                                        (settleBase == null || me.offset != settleBase)
-                                                    ) {
-                                                        pinDragSettleBase = null
-                                                        val center = me.offset + me.size / 2f + pinDragOffset
-                                                        val above = pins.getOrNull(index - 1)?.let { id ->
-                                                            items.find { it.key == "thread_$id" }
-                                                        }
-                                                        val below = pins.getOrNull(index + 1)?.let { id ->
-                                                            items.find { it.key == "thread_$id" }
-                                                        }
-                                                        if (above != null && center < above.offset + above.size / 2f) {
-                                                            viewModel.movePinned(thread.threadId, up = true)
-                                                            pinDragOffset += above.size
-                                                            pinDragMoved = true
-                                                            pinDragSettleBase = me.offset
-                                                        } else if (below != null && center > below.offset + below.size / 2f) {
-                                                            viewModel.movePinned(thread.threadId, up = false)
-                                                            pinDragOffset -= below.size
-                                                            pinDragMoved = true
-                                                            pinDragSettleBase = me.offset
-                                                        }
-                                                    }
-                                                },
-                                                onEnd = {
-                                                    // A long press that did not move the row opens the options.
-                                                    if (!pinDragMoved && pinDragTravel < pinDragSlop) {
-                                                        threadOptions = thread
-                                                    }
-                                                    pinDragId = null
-                                                    pinDragOffset = 0f
-                                                    pinDragTravel = 0f
-                                                    pinDragMoved = false
-                                                    pinDragSettleBase = null
-                                                }
-                                            )
-                                        } else {
-                                            null
-                                        },
+                                        pinDrag = pinDragFor(thread),
                                         onAvatarClick = {
                                             activeProfileDialogInfo = ProfileDialogData(
                                                 threadId = thread.threadId,
@@ -982,6 +986,7 @@ fun ConversationsScreen(
                 ConversationsInboxList(
                     threads = displayedThreads,
                     listState = inboxListState,
+                    pinDragFor = pinDragFor,
                     showNewSpam = state.showNewSpam,
                     selectedIds = selectedThreadIds,
                     isSelectionMode = isSelectionMode,
@@ -1366,6 +1371,7 @@ private fun ConversationsTopBar(
 private fun ConversationsInboxList(
     threads: List<ConversationThread>,
     listState: LazyListState = rememberLazyListState(),
+    pinDragFor: (ConversationThread) -> PinDragHandlers? = { null },
     showNewSpam: Boolean = true,
     selectedIds: Set<Long>,
     isSelectionMode: Boolean,
@@ -1402,6 +1408,7 @@ private fun ConversationsInboxList(
                     thread = thread,
                     selectedIds = selectedIds,
                     isSelectionMode = isSelectionMode,
+                    pinDrag = if (isSelectionMode) null else pinDragFor(thread),
                     showAvatar = showAvatars,
                     showNewSpam = showNewSpam,
                     simSlotNumber = if (hasMultipleSims && showSimBadge) simSlotMap[thread.subId] else null,
