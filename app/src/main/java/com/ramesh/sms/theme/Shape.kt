@@ -1,5 +1,6 @@
 package com.ramesh.sms.theme
 
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Shapes
 import androidx.compose.ui.unit.dp
@@ -31,6 +32,7 @@ val PillShape = RoundedCornerShape(percent = 50)
 val SquircleCardShape = RoundedCornerShape(22.dp)
 val SquircleMediumShape = RoundedCornerShape(16.dp)
 val SpamCardShape = RoundedCornerShape(20.dp)
-val InputBarShape = RoundedCornerShape(28.dp)
+// The composer box and its send-delay fill are plain rectangles: no rounded ends.
+val InputBarShape = RectangleShape
 val TagShape = RoundedCornerShape(8.dp)
 

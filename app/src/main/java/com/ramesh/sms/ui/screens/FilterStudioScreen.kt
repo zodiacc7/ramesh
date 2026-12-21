@@ -114,6 +114,9 @@ import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.focus.onFocusChanged
 import kotlinx.coroutines.launch
+import androidx.compose.material.icons.filled.ExpandLess
+import androidx.compose.material.icons.filled.ExpandMore
+import androidx.compose.runtime.saveable.rememberSaveable
 
 private enum class FilterStudioTab { Playground, Allowlist, Blocklist, Groups, Presets, Decisions }
 
@@ -1897,6 +1900,8 @@ private fun GroupsTab(
 ) {
     var newName by remember { mutableStateOf("") }
     var pendingDelete by remember { mutableStateOf<RuleGroup?>(null) }
+    // The group open in the tree (its allow and deny lists); the others show only their name.
+    var expandedGroupId by rememberSaveable { mutableStateOf<Long?>(null) }
 
     Column(
         modifier = Modifier
@@ -1965,13 +1970,32 @@ private fun GroupsTab(
                         .padding(bottom = 10.dp)
                 ) {
                     Column(modifier = Modifier.padding(14.dp)) {
+                        val expanded = expandedGroupId == group.id
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text(
-                                text = group.name,
-                                style = MaterialTheme.typography.titleSmall,
-                                fontWeight = FontWeight.Bold,
-                                modifier = Modifier.weight(1f)
-                            )
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .clickable {
+                                        expandedGroupId = if (expanded) null else group.id
+                                    }
+                            ) {
+                                Text(
+                                    text = group.name,
+                                    style = MaterialTheme.typography.titleSmall,
+                                    fontWeight = FontWeight.Bold,
+                                    modifier = Modifier.weight(1f)
+                                )
+                                Icon(
+                                    imageVector = if (expanded) {
+                                        Icons.Default.ExpandLess
+                                    } else {
+                                        Icons.Default.ExpandMore
+                                    },
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.outline
+                                )
+                            }
                             IconButton(onClick = { pendingDelete = group }) {
                                 Icon(
                                     imageVector = Icons.Default.DeleteOutline,
@@ -1982,21 +2006,23 @@ private fun GroupsTab(
                             }
                         }
 
-                        GroupWordSection(
-                            title = stringResource(R.string.filter_groups_allow_title),
-                            hint = stringResource(R.string.filter_groups_allow_hint),
-                            words = group.allow,
-                            onAdd = { word, scope -> onAddWord(group.id, false, word, scope) },
-                            onRemove = { onRemoveWord(group.id, false, it) }
-                        )
-                        Spacer(modifier = Modifier.height(12.dp))
-                        GroupWordSection(
-                            title = stringResource(R.string.filter_groups_deny_title),
-                            hint = stringResource(R.string.filter_groups_deny_hint),
-                            words = group.deny,
-                            onAdd = { word, scope -> onAddWord(group.id, true, word, scope) },
-                            onRemove = { onRemoveWord(group.id, true, it) }
-                        )
+                        if (expanded) {
+                            GroupWordSection(
+                                title = stringResource(R.string.filter_groups_allow_title),
+                                hint = stringResource(R.string.filter_groups_allow_hint),
+                                words = group.allow,
+                                onAdd = { word, scope -> onAddWord(group.id, false, word, scope) },
+                                onRemove = { onRemoveWord(group.id, false, it) }
+                            )
+                            Spacer(modifier = Modifier.height(12.dp))
+                            GroupWordSection(
+                                title = stringResource(R.string.filter_groups_deny_title),
+                                hint = stringResource(R.string.filter_groups_deny_hint),
+                                words = group.deny,
+                                onAdd = { word, scope -> onAddWord(group.id, true, word, scope) },
+                                onRemove = { onRemoveWord(group.id, true, it) }
+                            )
+                        }
                     }
                 }
             }

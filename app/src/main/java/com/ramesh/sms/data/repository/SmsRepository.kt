@@ -575,13 +575,10 @@ class SmsRepository(
                     val matchedRule: String?
                     val isRevealed: Boolean
 
-                    if (senderPref?.isBlocked == true) {
-                        // Blocking a sender wins over any verdict cached for its messages, so the
-                        // chat reads as spam right away instead of after a restart.
-                        isSpam = true
-                        matchedRule = meta?.matchedRuleName ?: "Sender Blocked"
-                        isRevealed = meta?.isRevealed ?: false
-                    } else if (meta != null) {
+                    // The verdict is the engine's, the same one the notification used. A blocked
+                    // sender is spam unless a preset (an OTP) lets the message through, so the
+                    // view must not override it here. Saving a block drops the cached verdicts.
+                    if (meta != null) {
                         isSpam = if (userPreferences.noSpamForContacts && isContact) false else meta.action == FilterAction.SPAM
                         matchedRule = meta.matchedRuleName
                         isRevealed = meta.isRevealed
@@ -1371,9 +1368,7 @@ class SmsRepository(
 
                 val meta = spamMetaMap[hit.messageId]
                 val pref = senderPrefs[dbHelper.normalizeAddress(hit.address)]
-                val isSpam = if (pref?.isBlocked == true) {
-                    true
-                } else if (meta != null) {
+                val isSpam = if (meta != null) {
                     if (userPreferences.noSpamForContacts && isContact) false else meta.action == FilterAction.SPAM
                 } else if (hit.type == Telephony.Sms.MESSAGE_TYPE_INBOX) {
                     val eval = SmsFilterEngine.evaluateMessage(
