@@ -1190,6 +1190,32 @@ class RameshDatabaseHelper private constructor(context: Context) :
     }
 
     /**
+     * Stores the whole pinned order at once, top first. The list is the single source of the order,
+     * so a move writes it in one transaction instead of swapping rows from a read that another move
+     * may have already changed.
+     */
+    suspend fun setPinOrder(threadIds: List<Long>) = withContext(Dispatchers.IO) {
+        try {
+            val db = writableDatabase
+            val base = System.currentTimeMillis()
+            db.beginTransaction()
+            try {
+                threadIds.forEachIndexed { index, id ->
+                    db.execSQL(
+                        "UPDATE thread_pins SET pinned_at = ? WHERE thread_id = ?",
+                        arrayOf<Any>(base - index, id)
+                    )
+                }
+                db.setTransactionSuccessful()
+            } finally {
+                db.endTransaction()
+            }
+        } catch (e: SQLiteException) {
+            Log.w(TAG, "Could not store pin order", e)
+        }
+    }
+
+    /**
      * Moves one pinned conversation one place up or down among the pinned ones. Pin order is the
      * pin time (newest first), so a move swaps the times with the neighbouring pin.
      */

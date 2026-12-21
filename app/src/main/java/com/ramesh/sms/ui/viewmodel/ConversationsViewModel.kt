@@ -41,6 +41,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.withLock
 
 data class ConversationsUiState(
     val isLoading: Boolean = true,
@@ -526,8 +527,20 @@ class ConversationsViewModel(
         if (index < 0 || other !in order.indices) return
         java.util.Collections.swap(order, index, other)
         applyPins(LinkedHashSet(order))
-        viewModelScope.launch { repository.movePinnedThread(threadId, up) }
+        viewModelScope.launch { persistPinOrder() }
     }
+
+    /**
+     * Writes the on-screen pin order. Writes run one at a time and always send the latest order, so
+     * two quick moves cannot undo each other in the database.
+     */
+    private suspend fun persistPinOrder() {
+        pinWriteMutex.withLock {
+            repository.setPinOrder(_uiState.value.pinnedThreadIds.toList())
+        }
+    }
+
+    private val pinWriteMutex = kotlinx.coroutines.sync.Mutex()
 
     private fun applyPins(pins: Set<Long>) {
         val current = _uiState.value
