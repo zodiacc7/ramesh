@@ -621,8 +621,8 @@ fun ChatScreen(
                                     .matchParentSize()
                                     .border(
                                         width = 1.dp,
-                                        // Tertiary, not the send colour (primary), so the delay reads as its own state.
-                                        color = MaterialTheme.colorScheme.tertiary.copy(alpha = 0.5f),
+                                        // Same colour as the fill, so the frame and the animation read as one.
+                                        color = MaterialTheme.colorScheme.tertiary.copy(alpha = 0.3f),
                                         shape = InputBarShape
                                     )
                                     .background(MaterialTheme.colorScheme.tertiary.copy(alpha = 0.08f))
