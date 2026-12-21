@@ -1,0 +1,12 @@
+Ramesh 1.3.0 - changes since 1.2.2
+
+• Rule groups: groups of words with allow and deny lists, used in tabs ("Show only"). Each group shows its name beside Spam, Not spam, Contacts and Unknown.
+• Contact options: each contact can be Auto detect (default), White list (never blocked), Silent, or Spam. Whitelisted contacts appear in Decisions.
+• Pinned chats: pin several conversations and drag a pinned chat with a long press to change its place among the pinned ones.
+• One conversation per number: 09… and 98… addresses of the same number are shown as one chat, with messages, delete and mark-as-read covering both.
+• Send delay: the composer fills left to right over the delay and the send button becomes cancel. The fill has its own colour, distinct from the send button.
+• Composer and SIM: the input and the delay are plain rectangles, and the SIM badge shows the slot number in the send colour.
+• Settings: grouped into seven sections with a search box. "Send a test notification" moved to Notifications.
+• Filter Studio: tab selection fixed, group words can be limited to number, name or content.
+• Removed: "Customize inbox" from the tab menu, and the country-code switch.
+• Messages from a blocked sender are treated as spam, including their OTP codes, and stay silent.
