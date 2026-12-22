@@ -134,6 +134,7 @@ class SmsRepository(
             // Each of these is exactly one provider query, no matter how many conversations exist.
             val unread = readUnreadSnapshot()
             val latestInbox = readLatestInboxMessages(threadIds)
+            val latestSmsDates = readLatestSmsDates(threadIds)
             val threadSubIds = readThreadSubIds(threadIds)
 
             val metaIds = LinkedHashSet<Long>(threadIds.size * 2)
@@ -247,7 +248,7 @@ class SmsRepository(
                         contactName = contactDetail?.name
                             ?: PhoneNumberKeys.lookup(contactNames, address),
                         snippet = inboxSnippet(row.snippet, lastInbox?.body),
-                        date = row.date,
+                        date = latestSmsDates[row.threadId] ?: row.date,
                         messageCount = row.messageCount,
                         unreadCount = unreadCount,
                         normalUnreadCount = nonSpamUnreadCount,
@@ -378,7 +379,7 @@ class SmsRepository(
      */
     private fun mergeSameNumberThreads(threads: List<ConversationThread>): List<ConversationThread> {
         val groups = threads.groupBy { PhoneNumberKeys.canonical(it.address) }
-        if (groups.size == threads.size) return threads
+        if (groups.size == threads.size) return threads.sortedByDescending { it.date }
         return groups.values.map { group ->
             if (group.size == 1) return@map group.single()
             val newest = group.maxByOrNull { it.date } ?: group.first()
@@ -518,6 +519,38 @@ class SmsRepository(
             Log.e(TAG, "Error querying latest inbox batch", e)
         }
         return latestInboxByThread(rows)
+    }
+
+    /**
+     * The date of the newest SMS of every conversation, in one provider query.
+     *
+     * The row is dated by the same messages the chat shows. The provider's thread record can keep
+     * an older or stale date (for example after a message is removed), so the list would show a
+     * day the conversation does not have. Threads with no SMS keep the provider date.
+     */
+    private fun readLatestSmsDates(threadIds: Set<Long>): Map<Long, Long> {
+        if (threadIds.isEmpty()) return emptyMap()
+        val result = HashMap<Long, Long>(threadIds.size)
+        val remaining = threadIds.toMutableSet()
+        try {
+            context.contentResolver.query(
+                Telephony.Sms.CONTENT_URI,
+                arrayOf(Telephony.Sms.THREAD_ID, Telephony.Sms.DATE),
+                null,
+                null,
+                "${Telephony.Sms.DATE} DESC"
+            )?.use { c ->
+                val threadIdx = c.getColumnIndexOrThrow(Telephony.Sms.THREAD_ID)
+                val dateIdx = c.getColumnIndexOrThrow(Telephony.Sms.DATE)
+                while (c.moveToNext() && remaining.isNotEmpty()) {
+                    val threadId = c.getLong(threadIdx)
+                    if (remaining.remove(threadId)) result[threadId] = c.getLong(dateIdx)
+                }
+            }
+        } catch (e: Exception) {
+            Log.e(TAG, "Error reading latest message dates", e)
+        }
+        return result
     }
 
     /** The subscription every thread was last delivered on, in one query. */
