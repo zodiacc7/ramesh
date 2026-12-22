@@ -1,0 +1,8 @@
+Ramesh 1.3.2
+
+• Fixed inbox date and preview for merged phone-number conversations by selecting the newest SMS across all provider threads belonging to the canonical phone number.
+• Added regression coverage for equivalent phone-number formats, independent conversations, and unresolved recipient addresses.
+• Reworked pinned-conversation reordering with immediate adjacent swaps, keeping the dragged row under the finger and preventing snap-back.
+• Added automatic list scrolling near viewport edges and preserved the relative order of pins hidden by active filters.
+• Fixed scroll jumps when moving the first pinned conversation or moving another conversation into the first position.
+• The final pinned order is saved only when dragging ends; the existing pin icon and conversation-selection behavior are preserved.
