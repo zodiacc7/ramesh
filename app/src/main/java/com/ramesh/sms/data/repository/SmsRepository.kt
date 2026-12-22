@@ -43,6 +43,8 @@ import java.util.concurrent.atomic.AtomicLong
 
 private const val TAG = "SmsRepository"
 
+private data class LatestSms(val date: Long, val body: String)
+
 class SmsRepository(
     private val context: Context,
     private val userPreferences: UserPreferences = AppPreferences(context)
@@ -134,7 +136,7 @@ class SmsRepository(
             // Each of these is exactly one provider query, no matter how many conversations exist.
             val unread = readUnreadSnapshot()
             val latestInbox = readLatestInboxMessages(threadIds)
-            val latestSmsDates = readLatestSmsDates(threadIds)
+            val latestSms = readLatestSms(threadIds)
             val threadSubIds = readThreadSubIds(threadIds)
 
             val metaIds = LinkedHashSet<Long>(threadIds.size * 2)
@@ -247,8 +249,8 @@ class SmsRepository(
                         address = address,
                         contactName = contactDetail?.name
                             ?: PhoneNumberKeys.lookup(contactNames, address),
-                        snippet = inboxSnippet(row.snippet, lastInbox?.body),
-                        date = latestSmsDates[row.threadId] ?: row.date,
+                        snippet = inboxSnippet(latestSms[row.threadId]?.body ?: row.snippet, lastInbox?.body),
+                        date = latestSms[row.threadId]?.date ?: row.date,
                         messageCount = row.messageCount,
                         unreadCount = unreadCount,
                         normalUnreadCount = nonSpamUnreadCount,
@@ -522,33 +524,37 @@ class SmsRepository(
     }
 
     /**
-     * The date of the newest SMS of every conversation, in one provider query.
+     * The newest SMS (date and text) of every conversation, in one provider query.
      *
-     * The row is dated by the same messages the chat shows. The provider's thread record can keep
-     * an older or stale date (for example after a message is removed), so the list would show a
-     * day the conversation does not have. Threads with no SMS keep the provider date.
+     * The row shows the same message the chat shows. The provider's thread record can hold an older
+     * date and preview (for example after a message is removed or when the number is split across
+     * two threads), so the list would show a different last message. Threads with no SMS keep the
+     * provider's values.
      */
-    private fun readLatestSmsDates(threadIds: Set<Long>): Map<Long, Long> {
+    private fun readLatestSms(threadIds: Set<Long>): Map<Long, LatestSms> {
         if (threadIds.isEmpty()) return emptyMap()
-        val result = HashMap<Long, Long>(threadIds.size)
+        val result = HashMap<Long, LatestSms>(threadIds.size)
         val remaining = threadIds.toMutableSet()
         try {
             context.contentResolver.query(
                 Telephony.Sms.CONTENT_URI,
-                arrayOf(Telephony.Sms.THREAD_ID, Telephony.Sms.DATE),
+                arrayOf(Telephony.Sms.THREAD_ID, Telephony.Sms.DATE, Telephony.Sms.BODY),
                 null,
                 null,
                 "${Telephony.Sms.DATE} DESC"
             )?.use { c ->
                 val threadIdx = c.getColumnIndexOrThrow(Telephony.Sms.THREAD_ID)
                 val dateIdx = c.getColumnIndexOrThrow(Telephony.Sms.DATE)
+                val bodyIdx = c.getColumnIndexOrThrow(Telephony.Sms.BODY)
                 while (c.moveToNext() && remaining.isNotEmpty()) {
                     val threadId = c.getLong(threadIdx)
-                    if (remaining.remove(threadId)) result[threadId] = c.getLong(dateIdx)
+                    if (remaining.remove(threadId)) {
+                        result[threadId] = LatestSms(c.getLong(dateIdx), c.getString(bodyIdx) ?: "")
+                    }
                 }
             }
         } catch (e: Exception) {
-            Log.e(TAG, "Error reading latest message dates", e)
+            Log.e(TAG, "Error reading latest messages", e)
         }
         return result
     }
