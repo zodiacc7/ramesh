@@ -2,6 +2,7 @@ name: Release
 
 on:
   workflow_dispatch:
+  create:
   push:
     tags:
       # A bare version tag signs and publishes the APK. Three parts (1.1.1) and four parts (1.2.0.01)
@@ -19,6 +20,7 @@ concurrency:
 
 jobs:
   release:
+    if: github.event_name != 'create' || (github.event.ref_type == 'branch' && startsWith(github.ref, 'refs/heads/preview/'))
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
@@ -163,7 +165,11 @@ jobs:
           }
 
           if [[ "$KIND" == "preview" ]]; then
-            upload create "$VERSION" --title "$VERSION" $NOTES $PRERELEASE --latest=false --verify-tag "$APK"
+            if [[ "$GITHUB_REF_TYPE" == "branch" ]]; then
+              upload create "$VERSION" --title "$VERSION" $NOTES $PRERELEASE --latest=false --target "$GITHUB_SHA" "$APK"
+            else
+              upload create "$VERSION" --title "$VERSION" $NOTES $PRERELEASE --latest=false --verify-tag "$APK"
+            fi
           else
             upload create "$VERSION" --title "$VERSION" $NOTES --verify-tag "$APK"
           fi
