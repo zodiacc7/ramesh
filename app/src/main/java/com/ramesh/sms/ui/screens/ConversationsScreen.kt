@@ -112,6 +112,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.zIndex.zIndex
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
@@ -1407,17 +1408,21 @@ private fun ConversationsInboxList(
             key = { it.threadId },
             contentType = { "thread" }
         ) { thread ->
+            val dragHandlers = pinDragFor(thread)
+            val isDragging = dragHandlers?.isDragged == true
             SwipeToDeleteContainer(
                 enabled = swipeEnabled && !isSelectionMode,
                 onDelete = { onDelete?.invoke(thread) },
                 onMarkRead = { onMarkRead?.invoke(thread.threadId) },
-                modifier = Modifier.animateItem()
+                modifier = Modifier
+                    .zIndex(if (isDragging) 1f else 0f)
+                    .then(if (isDragging) Modifier else Modifier.animateItem())
             ) {
                 ConversationItem(
                     thread = thread,
                     selectedIds = selectedIds,
                     isSelectionMode = isSelectionMode,
-                    pinDrag = pinDragFor(thread),
+                    pinDrag = dragHandlers,
                     showAvatar = showAvatars,
                     showNewSpam = showNewSpam,
                     simSlotNumber = if (hasMultipleSims && showSimBadge) simSlotMap[thread.subId] else null,
