@@ -28,6 +28,7 @@ import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.gestures.draggable
 import androidx.compose.foundation.gestures.rememberDraggableState
+import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -100,6 +101,7 @@ import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -282,7 +284,7 @@ fun ConversationsScreen(
     // A pinned conversation being dragged among the other pinned ones. The row follows the finger;
     // every crossed pin changes order immediately, and release only persists the final order.
     var pinDragId by remember { mutableStateOf<Long?>(null) }
-    var pinDragTargetCenter by remember { mutableFloatStateOf(0f) }
+    var pinDragOffset by remember { mutableFloatStateOf(0f) }
     var pinDragOrder by remember { mutableStateOf<List<Long>>(emptyList()) }
     // A refused provider write used to look like "the swipe does nothing"; surface it instead.
     LaunchedEffect(state.deleteFailureTick) {
@@ -311,96 +313,108 @@ fun ConversationsScreen(
     val inboxListState = remember(initialScrollIndex) {
         LazyListState(firstVisibleItemIndex = initialScrollIndex)
     }
-    // Reorder only pinned rows that belong to the currently displayed list. The stored pin
-    // order is global, so counting pins hidden by the active tab/SIM filter here can send a row
-    // several positions too far (notably when dragging the first visible pin downward).
-    val pinnedOrderAtCenter: (Long, Float) -> List<Long>? = { id, center ->
-        val items = inboxListState.layoutInfo.visibleItemsInfo
-        val allPins = pinDragOrder.ifEmpty { state.pinnedThreadIds.toList() }
-        val visibleThreads = state.filteredThreads.filter { it.threadId !in state.pendingDeleteIds }
-        val visiblePinIds = visibleThreads.asSequence()
-            .filter { it.isPinned }
-            .map { it.threadId }
-            .toSet()
-        val visiblePins = allPins.filter { it in visiblePinIds }
-        if (items.none { it.key == id } || id !in visiblePins) {
-            null
-        } else {
-            val visibleIndexById = visibleThreads.mapIndexed { index, thread ->
-                thread.threadId to index
-            }.toMap()
-            val firstVisibleIndex = items.minOfOrNull { item ->
-                visibleIndexById[item.key as? Long] ?: Int.MAX_VALUE
-            } ?: Int.MAX_VALUE
-            val lastVisibleIndex = items.maxOfOrNull { item ->
-                visibleIndexById[item.key as? Long] ?: Int.MIN_VALUE
-            } ?: Int.MIN_VALUE
-            val others = visiblePins.filter { it != id }
-            var insertAt = 0
-            for (other in others) {
-                val info = items.find { it.key == other }
-                if (info != null) {
-                    if (info.offset + info.size / 2f < center) insertAt++ else break
-                } else {
-                    val otherIndex = visibleIndexById[other] ?: continue
-                    when {
-                        otherIndex < firstVisibleIndex -> insertAt++
-                        otherIndex > lastVisibleIndex -> break
-                    }
-                }
-            }
-            val reorderedVisible = others.toMutableList().apply {
-                add(insertAt.coerceIn(0, size), id)
-            }
-            if (reorderedVisible == visiblePins) {
-                null
-            } else {
-                // Replace only the slots occupied by displayed pins. Hidden pins keep their
-                // relative positions in the global order and are never counted as drag targets.
-                val slots = allPins.indices.filter { allPins[it] in visiblePinIds }
-                val merged = allPins.toMutableList()
-                slots.forEachIndexed { index, slot -> merged[slot] = reorderedVisible[index] }
-                if (merged == allPins) null else merged
-            }
-        }
-    }
-
-    // Keep the dragged row at the finger's viewport position by deriving its translation
-    // from the latest LazyColumn layout. A frame-delayed offset correction races the next layout
-    // pass and is what caused the row to jump after crossing another pinned conversation.
-    // A long press selects the row (as for any row). A selected pinned row can then be dragged to
-    // another place among the pinned rows; nothing else in the list is affected.
+    // Pin dragging follows the same adjacent-swap model as the tab strip. The dragged
+    // row keeps a pointer-relative offset; after each swap that offset is compensated by the
+    // exact slot distance, so a layout pass cannot make the row jump or undo the swap.
+    val pinDragScope = rememberCoroutineScope()
+    val pinDragEdge = with(LocalDensity.current) { 48.dp.toPx() }
     val pinDragFor: (ConversationThread) -> PinDragHandlers? = { thread ->
         if (thread.isPinned && (!isSelectionMode || thread.threadId in selectedThreadIds)) {
-            val currentCenter = if (pinDragId == thread.threadId) {
-                inboxListState.layoutInfo.visibleItemsInfo
-                    .find { it.key == thread.threadId }
-                    ?.let { it.offset + it.size / 2f }
-            } else {
-                null
-            }
             PinDragHandlers(
                 isDragged = pinDragId == thread.threadId,
-                offset = if (currentCenter != null) pinDragTargetCenter - currentCenter else 0f,
+                offset = if (pinDragId == thread.threadId) pinDragOffset else 0f,
                 onStart = {
                     pinDragId = thread.threadId
+                    pinDragOffset = 0f
                     pinDragOrder = state.pinnedThreadIds.toList()
-                    val item = inboxListState.layoutInfo.visibleItemsInfo
-                        .find { it.key == thread.threadId }
-                    pinDragTargetCenter = item?.let { it.offset + it.size / 2f } ?: 0f
                 },
                 onDrag = { dy ->
-                    pinDragTargetCenter += dy
-                    pinnedOrderAtCenter(thread.threadId, pinDragTargetCenter)?.let { order ->
-                        if (order != pinDragOrder) {
-                            pinDragOrder = order
-                            viewModel.previewPinnedOrder(order)
+                    pinDragOffset += dy
+                    val layout = inboxListState.layoutInfo
+                    val items = layout.visibleItemsInfo
+                    val draggedInfo = items.find { it.key == thread.threadId }
+                    if (draggedInfo != null) {
+                        val draggedTop = draggedInfo.offset + pinDragOffset
+                        when {
+                            draggedTop < layout.viewportStartOffset + pinDragEdge ->
+                                pinDragScope.launch { inboxListState.scrollBy(-15f) }
+                            draggedTop + draggedInfo.size > layout.viewportEndOffset - pinDragEdge ->
+                                pinDragScope.launch { inboxListState.scrollBy(15f) }
+                        }
+
+                        val visibleThreads = state.filteredThreads
+                            .filter { it.threadId !in state.pendingDeleteIds }
+                        val visiblePinIds = visibleThreads.asSequence()
+                            .filter { it.isPinned }
+                            .map { it.threadId }
+                            .toSet()
+                        val visiblePins = pinDragOrder.filter { it in visiblePinIds }
+                        val draggedIndex = visiblePins.indexOf(thread.threadId)
+                        if (draggedIndex >= 0) {
+                            val draggedCenter = draggedInfo.offset + draggedInfo.size / 2f + pinDragOffset
+                            var swapped = false
+
+                            // Move at most one slot per pointer event, just like SenderTabRow.
+                            if (draggedIndex < visiblePins.lastIndex) {
+                                val nextId = visiblePins[draggedIndex + 1]
+                                val nextInfo = items.find { it.key == nextId }
+                                if (nextInfo != null &&
+                                    draggedCenter > nextInfo.offset + nextInfo.size / 2f
+                                ) {
+                                    val reorderedVisible = visiblePins.toMutableList().apply {
+                                        val value = this[draggedIndex]
+                                        this[draggedIndex] = this[draggedIndex + 1]
+                                        this[draggedIndex + 1] = value
+                                    }
+                                    val slots = pinDragOrder.indices.filter {
+                                        pinDragOrder[it] in visiblePinIds
+                                    }
+                                    val merged = pinDragOrder.toMutableList()
+                                    slots.forEachIndexed { index, slot ->
+                                        merged[slot] = reorderedVisible[index]
+                                    }
+                                    // The row's layout origin moves down by this distance.
+                                    // Compensate so its rendered position stays under the finger.
+                                    pinDragOffset -= nextInfo.offset - draggedInfo.offset
+                                    pinDragOrder = merged
+                                    viewModel.previewPinnedOrder(merged)
+                                    swapped = true
+                                }
+                            }
+
+                            // Check the previous neighbour independently, but never perform
+                            // a second swap in the same event after moving to the right.
+                            if (!swapped && draggedIndex > 0) {
+                                val previousId = visiblePins[draggedIndex - 1]
+                                val previousInfo = items.find { it.key == previousId }
+                                if (previousInfo != null &&
+                                    draggedCenter < previousInfo.offset + previousInfo.size / 2f
+                                ) {
+                                    val reorderedVisible = visiblePins.toMutableList().apply {
+                                        val value = this[draggedIndex]
+                                        this[draggedIndex] = this[draggedIndex - 1]
+                                        this[draggedIndex - 1] = value
+                                    }
+                                    val slots = pinDragOrder.indices.filter {
+                                        pinDragOrder[it] in visiblePinIds
+                                    }
+                                    val merged = pinDragOrder.toMutableList()
+                                    slots.forEachIndexed { index, slot ->
+                                        merged[slot] = reorderedVisible[index]
+                                    }
+                                    // The row's layout origin moves up by this distance.
+                                    pinDragOffset += draggedInfo.offset - previousInfo.offset
+                                    pinDragOrder = merged
+                                    viewModel.previewPinnedOrder(merged)
+                                }
+                            }
                         }
                     }
                 },
                 onEnd = {
                     if (pinDragOrder.isNotEmpty()) viewModel.setPinnedOrder(pinDragOrder)
                     pinDragId = null
+                    pinDragOffset = 0f
                     pinDragOrder = emptyList()
                 }
             )
