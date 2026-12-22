@@ -166,15 +166,6 @@ class SmsRepository(
                 normalizeAddress = { dbHelper.normalizeAddress(it) }
             )
 
-            val addresses = HashMap<Long, String>(threadRows.size)
-            val contactState = HashMap<Long, Boolean>(threadRows.size)
-            for (row in threadRows) {
-                val address = resolveRecipientAddress(row.recipientIds, canonicalAddresses)
-                val contactName = PhoneNumberKeys.lookupValue(contactDetails, address)?.name
-                    ?: PhoneNumberKeys.lookup(contactNames, address)
-                addresses[row.threadId] = address
-                contactState[row.threadId] = !contactName.isNullOrBlank()
-            }
 
             // The verdict on the newest message of every conversation drives the row.
             val lastActionByThread = HashMap<Long, FilterAction>(threadRows.size)
