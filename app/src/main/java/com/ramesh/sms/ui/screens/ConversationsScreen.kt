@@ -43,7 +43,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
-import androidx.compose.foundation.lazy.animateItem
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
@@ -1411,10 +1410,10 @@ private fun ConversationsInboxList(
             SwipeToDeleteContainer(
                 enabled = swipeEnabled && !isSelectionMode,
                 onDelete = { onDelete?.invoke(thread) },
-                onMarkRead = { onMarkRead?.invoke(thread.threadId) }
+                onMarkRead = { onMarkRead?.invoke(thread.threadId) },
+                modifier = Modifier.animateItem()
             ) {
                 ConversationItem(
-                    modifier = Modifier.animateItem(),
                     thread = thread,
                     selectedIds = selectedIds,
                     isSelectionMode = isSelectionMode,
