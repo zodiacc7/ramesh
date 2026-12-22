@@ -1519,6 +1519,12 @@ private fun ConversationItem(
                 }
             )
             .then(selectionAccent)
+            .combinedClickable(
+                onClick = onClick,
+                onLongClick = {
+                    if (!(isSelected && pinDrag != null)) onLongClick()
+                }
+            )
             .pointerInput(thread.threadId, isSelected, pinDrag != null) {
                 if (isSelected && pinDrag != null) {
                     detectDragGesturesAfterLongPress(
@@ -1532,12 +1538,6 @@ private fun ConversationItem(
                     )
                 }
             }
-            .combinedClickable(
-                onClick = onClick,
-                onLongClick = {
-                    if (!(isSelected && pinDrag != null)) onLongClick()
-                }
-            )
             .padding(horizontal = 16.dp, vertical = 13.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
@@ -1613,17 +1613,14 @@ private fun ConversationItem(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 if (thread.isPinned) {
-                    Box(
-                        modifier = Modifier.size(24.dp),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.PushPin,
-                            contentDescription = stringResource(R.string.inbox_pinned),
-                            tint = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.size(13.dp)
-                        )
-                    }
+                    Icon(
+                        imageVector = Icons.Default.PushPin,
+                        contentDescription = stringResource(R.string.inbox_pinned),
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier
+                            .size(13.dp)
+                            .padding(end = 4.dp)
+                    )
                 }
                 Text(
                     text = displayName,
