@@ -1,0 +1,4 @@
+Ramesh 1.3.2.05 Preview
+
+• Fixed inbox scroll jumps when dragging the first pinned conversation or moving another conversation into the first position.
+• Preserved the list's first-visible index and scroll offset during live pin reordering.
