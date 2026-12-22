@@ -1,0 +1,5 @@
+Ramesh 1.3.2.04 Preview
+
+• Reworked pinned-conversation dragging to follow the tab strip's adjacent-swap model, compensating the drag offset after each move to keep the row under the finger.
+• Added automatic list scrolling when dragging near the visible viewport edges.
+• Preserved the relative order of pins hidden by the current filters; the final order is persisted only when the drag ends.
