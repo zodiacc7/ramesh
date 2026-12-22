@@ -378,6 +378,13 @@ fun ConversationsScreen(
                                     pinDragOffset -= nextInfo.offset - draggedInfo.offset
                                     pinDragOrder = merged
                                     viewModel.previewPinnedOrder(merged)
+                                    // LazyColumn normally anchors the first visible item by key.
+                                    // Reordering the first pin changes that key's index and can
+                                    // scroll the whole list. Keep the viewport's numeric anchor.
+                                    inboxListState.requestScrollToItem(
+                                        layout.firstVisibleItemIndex,
+                                        layout.firstVisibleItemScrollOffset
+                                    )
                                     swapped = true
                                 }
                             }
@@ -406,6 +413,11 @@ fun ConversationsScreen(
                                     pinDragOffset += draggedInfo.offset - previousInfo.offset
                                     pinDragOrder = merged
                                     viewModel.previewPinnedOrder(merged)
+                                    // Preserve the viewport position when a row moves into slot 0.
+                                    inboxListState.requestScrollToItem(
+                                        layout.firstVisibleItemIndex,
+                                        layout.firstVisibleItemScrollOffset
+                                    )
                                 }
                             }
                         }
