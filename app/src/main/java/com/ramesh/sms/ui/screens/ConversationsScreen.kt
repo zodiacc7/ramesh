@@ -101,6 +101,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -282,6 +283,7 @@ fun ConversationsScreen(
     // its place changes once, when the finger is lifted.
     var pinDragId by remember { mutableStateOf<Long?>(null) }
     var pinDragOffset by remember { mutableFloatStateOf(0f) }
+    var pinDragTargetCenter by remember { mutableFloatStateOf(0f) }
     // A refused provider write used to look like "the swipe does nothing"; surface it instead.
     LaunchedEffect(state.deleteFailureTick) {
         if (state.deleteFailureTick > 0L) {
@@ -309,16 +311,14 @@ fun ConversationsScreen(
     val inboxListState = remember(initialScrollIndex) {
         LazyListState(firstVisibleItemIndex = initialScrollIndex)
     }
-    // Where a pinned row lands when it is dropped: the other pinned rows keep their order, and the
-    // row goes in front of the first visible one whose middle is below the finger.
-    val pinnedOrderAfterDrop: (Long, Float) -> List<Long>? = { id, dy ->
+    // Calculates the live insertion point from the dragged row's finger-tracked center.
+    // The target center is kept in viewport coordinates while the LazyColumn reorders underneath it.
+    val pinnedOrderAtCenter: (Long, Float) -> List<Long>? = { id, center ->
         val items = inboxListState.layoutInfo.visibleItemsInfo
-        val me = items.find { it.key == id }
         val pins = state.pinnedThreadIds.toList()
-        if (me == null || id !in pins) {
+        if (items.none { it.key == id } || id !in pins) {
             null
         } else {
-            val center = me.offset + me.size / 2f + dy
             val others = pins.filter { it != id }
             var insertAt = 0
             var seenVisible = false
@@ -336,6 +336,17 @@ fun ConversationsScreen(
             if (order == pins) null else order
         }
     }
+
+    // After each live reorder, compensate for the row's new layout offset so it remains under
+    // the finger instead of jumping by the distance it moved in the list.
+    LaunchedEffect(state.pinOrderRevision, pinDragId) {
+        val id = pinDragId ?: return@LaunchedEffect
+        withFrameNanos { }
+        val me = inboxListState.layoutInfo.visibleItemsInfo.find { it.key == id }
+        if (me != null) {
+            pinDragOffset = pinDragTargetCenter - (me.offset + me.size / 2f)
+        }
+    }
     // A long press selects the row (as for any row). A selected pinned row can then be dragged to
     // another place among the pinned rows; nothing else in the list is affected.
     val pinDragFor: (ConversationThread) -> PinDragHandlers? = { thread ->
@@ -346,13 +357,17 @@ fun ConversationsScreen(
                 onStart = {
                     pinDragId = thread.threadId
                     pinDragOffset = 0f
+                    val item = inboxListState.layoutInfo.visibleItemsInfo
+                        .find { it.key == thread.threadId }
+                    pinDragTargetCenter = item?.let { it.offset + it.size / 2f } ?: 0f
                 },
-                onDrag = { dy -> pinDragOffset += dy },
+                onDrag = { dy ->
+                    pinDragOffset += dy
+                    pinDragTargetCenter += dy
+                    pinnedOrderAtCenter(thread.threadId, pinDragTargetCenter)
+                        ?.let { viewModel.setPinnedOrder(it) }
+                },
                 onEnd = {
-                    val id = pinDragId
-                    if (id != null) {
-                        pinnedOrderAfterDrop(id, pinDragOffset)?.let { viewModel.setPinnedOrder(it) }
-                    }
                     pinDragId = null
                     pinDragOffset = 0f
                 }
@@ -1510,7 +1525,13 @@ private fun ConversationItem(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .graphicsLayer { translationY = pinDrag?.let { if (it.isDragged) it.offset else 0f } ?: 0f }
+            .graphicsLayer {
+                val dragging = pinDrag?.isDragged == true
+                translationY = if (dragging) pinDrag.offset else 0f
+                shadowElevation = if (dragging) 18.dp.toPx() else 0f
+                scaleX = if (dragging) 1.015f else 1f
+                scaleY = if (dragging) 1.015f else 1f
+            }
             .background(
                 when {
                     isSelected -> itemBgColor
