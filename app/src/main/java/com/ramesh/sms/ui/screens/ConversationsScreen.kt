@@ -313,7 +313,7 @@ fun ConversationsScreen(
     // row goes in front of the first visible one whose middle is below the finger.
     val pinnedOrderAfterDrop: (Long, Float) -> List<Long>? = { id, dy ->
         val items = inboxListState.layoutInfo.visibleItemsInfo
-        val me = items.find { it.key == "thread_$id" }
+        val me = items.find { it.key == id }
         val pins = state.pinnedThreadIds.toList()
         if (me == null || id !in pins) {
             null
@@ -323,7 +323,7 @@ fun ConversationsScreen(
             var insertAt = 0
             var seenVisible = false
             for (other in others) {
-                val info = items.find { it.key == "thread_$other" }
+                val info = items.find { it.key == other }
                 if (info == null) {
                     if (seenVisible) break
                     insertAt++
