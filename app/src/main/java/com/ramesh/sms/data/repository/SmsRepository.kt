@@ -131,6 +131,16 @@ class SmsRepository(
             val contactDetails = loadContactDetailMap()
             val contactNames = contactDetails.mapValues { it.value.name }
 
+            val addresses = HashMap<Long, String>(threadRows.size)
+            val contactState = HashMap<Long, Boolean>(threadRows.size)
+            for (row in threadRows) {
+                val address = resolveRecipientAddress(row.recipientIds, canonicalAddresses)
+                val contactName = PhoneNumberKeys.lookupValue(contactDetails, address)?.name
+                    ?: PhoneNumberKeys.lookup(contactNames, address)
+                addresses[row.threadId] = address
+                contactState[row.threadId] = !contactName.isNullOrBlank()
+            }
+
             val unread = readUnreadSnapshot()
             val latestInbox = readLatestInboxMessages(threadIds)
             val latestSms = readLatestSms(threadIds, addresses)
