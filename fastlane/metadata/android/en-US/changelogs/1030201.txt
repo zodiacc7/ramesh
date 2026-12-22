@@ -1,0 +1,5 @@
+Ramesh 1.3.2.01 Preview - fixes since 1.3.1
+
+• Fixed the inbox date and preview for merged phone-number chats: the list now uses the newest SMS across every provider thread belonging to the canonical number, matching the messages shown inside the chat.
+• Added regression tests for equivalent phone-number formats and independent conversations.
+• Preserved the provider-thread fallback for conversations whose recipient address cannot be resolved.

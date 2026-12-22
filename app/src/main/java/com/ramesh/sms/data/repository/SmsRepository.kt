@@ -43,8 +43,6 @@ import java.util.concurrent.atomic.AtomicLong
 
 private const val TAG = "SmsRepository"
 
-private data class LatestSms(val date: Long, val body: String)
-
 class SmsRepository(
     private val context: Context,
     private val userPreferences: UserPreferences = AppPreferences(context)
@@ -133,10 +131,9 @@ class SmsRepository(
             val contactDetails = loadContactDetailMap()
             val contactNames = contactDetails.mapValues { it.value.name }
 
-            // Each of these is exactly one provider query, no matter how many conversations exist.
             val unread = readUnreadSnapshot()
             val latestInbox = readLatestInboxMessages(threadIds)
-            val latestSms = readLatestSms(threadIds)
+            val latestSms = readLatestSms(threadIds, addresses)
             val threadSubIds = readThreadSubIds(threadIds)
 
             val metaIds = LinkedHashSet<Long>(threadIds.size * 2)
@@ -531,32 +528,54 @@ class SmsRepository(
      * two threads), so the list would show a different last message. Threads with no SMS keep the
      * provider's values.
      */
-    private fun readLatestSms(threadIds: Set<Long>): Map<Long, LatestSms> {
+    private fun readLatestSms(
+        threadIds: Set<Long>,
+        threadAddresses: Map<Long, String>
+    ): Map<Long, LatestSms> {
         if (threadIds.isEmpty()) return emptyMap()
-        val result = HashMap<Long, LatestSms>(threadIds.size)
-        val remaining = threadIds.toMutableSet()
+
+        val index = LatestSmsIndex(threadAddresses)
+        val fallbackThreadIds = threadIds.filterTo(LinkedHashSet()) {
+            threadAddresses[it].isNullOrBlank()
+        }
+        val fallback = HashMap<Long, LatestSms>(fallbackThreadIds.size)
+
         try {
             context.contentResolver.query(
                 Telephony.Sms.CONTENT_URI,
-                arrayOf(Telephony.Sms.THREAD_ID, Telephony.Sms.DATE, Telephony.Sms.BODY),
+                arrayOf(
+                    Telephony.Sms.THREAD_ID,
+                    Telephony.Sms.ADDRESS,
+                    Telephony.Sms.DATE,
+                    Telephony.Sms.BODY
+                ),
                 null,
                 null,
                 "${Telephony.Sms.DATE} DESC"
             )?.use { c ->
                 val threadIdx = c.getColumnIndexOrThrow(Telephony.Sms.THREAD_ID)
+                val addressIdx = c.getColumnIndexOrThrow(Telephony.Sms.ADDRESS)
                 val dateIdx = c.getColumnIndexOrThrow(Telephony.Sms.DATE)
                 val bodyIdx = c.getColumnIndexOrThrow(Telephony.Sms.BODY)
-                while (c.moveToNext() && remaining.isNotEmpty()) {
+
+                while (c.moveToNext() && (!index.isComplete || fallbackThreadIds.isNotEmpty())) {
                     val threadId = c.getLong(threadIdx)
-                    if (remaining.remove(threadId)) {
-                        result[threadId] = LatestSms(c.getLong(dateIdx), c.getString(bodyIdx) ?: "")
+                    val date = c.getLong(dateIdx)
+                    val body = c.getString(bodyIdx) ?: ""
+                    val address = if (c.isNull(addressIdx)) null else c.getString(addressIdx)
+
+                    index.consider(address, date, body)
+                    if (threadId in fallbackThreadIds) {
+                        fallback[threadId] = LatestSms(date, body)
+                        fallbackThreadIds.remove(threadId)
                     }
                 }
             }
         } catch (e: Exception) {
             Log.e(TAG, "Error reading latest messages", e)
         }
-        return result
+
+        return fallback + index.result()
     }
 
     /** The subscription every thread was last delivered on, in one query. */
