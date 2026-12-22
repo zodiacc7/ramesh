@@ -1,0 +1,5 @@
+Ramesh 1.3.2.02 Preview
+
+• Fixed live reordering of pinned conversations: crossing a pinned row updates the list order immediately.
+• Temporarily disable placement animations on other rows during dragging so transient coordinates cannot cause jumps or snap-back.
+• Releasing the finger persists only the final order; conversation selection behavior and the original pin icon remain unchanged.
