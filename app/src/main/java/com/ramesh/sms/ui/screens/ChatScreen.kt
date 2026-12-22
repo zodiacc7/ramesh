@@ -124,6 +124,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.ramesh.sms.data.util.PhoneNumberKeys
 import com.ramesh.sms.ChatNav
 import com.ramesh.sms.R
 import com.ramesh.sms.data.model.ConversationThread
@@ -1299,7 +1300,8 @@ private fun ChatMessageList(
             // nearest the previous message, the same way the avatar already groups them.
             val startsSenderRun = showContactNames && isGroupThread &&
                 !message.isSent && !message.isSpam &&
-                (olderMessage == null || olderMessage.isSent || olderMessage.address != message.address)
+                (olderMessage == null || olderMessage.isSent ||
+                    PhoneNumberKeys.canonical(olderMessage.address) != PhoneNumberKeys.canonical(message.address))
             val senderLabel = if (startsSenderRun) {
                 participantNames[message.address] ?: senderDisplayName(null, message.address)
             } else {

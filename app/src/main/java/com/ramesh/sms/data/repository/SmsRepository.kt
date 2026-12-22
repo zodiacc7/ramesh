@@ -306,20 +306,45 @@ class SmsRepository(
         if (variants.isEmpty()) return emptyList()
         val ids = LinkedHashSet<Long>()
         try {
+            val (sql, args) = numberSelection(variants, address)
+            val target = PhoneNumberKeys.canonical(address)
             context.contentResolver.query(
                 Telephony.Sms.CONTENT_URI,
-                arrayOf(Telephony.Sms.THREAD_ID),
-                "${Telephony.Sms.ADDRESS} IN (${variants.joinToString(",") { "?" }})",
-                variants.toTypedArray(),
+                arrayOf(Telephony.Sms.THREAD_ID, Telephony.Sms.ADDRESS),
+                sql,
+                args.toTypedArray(),
                 null
             )?.use { c ->
                 val idx = c.getColumnIndexOrThrow(Telephony.Sms.THREAD_ID)
-                while (c.moveToNext()) ids.add(c.getLong(idx))
+                val addrIdx = c.getColumnIndexOrThrow(Telephony.Sms.ADDRESS)
+                while (c.moveToNext()) {
+                    if (PhoneNumberKeys.canonical(c.getString(addrIdx) ?: "") == target) ids.add(c.getLong(idx))
+                }
             }
         } catch (e: Exception) {
             Log.w(TAG, "Could not list threads for a number", e)
         }
         return ids.toList()
+    }
+
+    /**
+     * Provider selection for one number: its exact written forms, plus (for Iranian mobiles) any
+     * address whose digits end with the same national number, however it is spaced or dashed.
+     * Callers re-check each row with [PhoneNumberKeys.canonical].
+     */
+    private fun numberSelection(variants: List<String>, address: String): Pair<String, List<String>> {
+        val inClause = variants.joinToString(",") { "?" }
+        val digits = PhoneNumberKeys.digitsOnly(address)
+        val national = when {
+            digits.startsWith("98") && digits.length > 10 -> digits.substring(2)
+            digits.startsWith("0") && digits.length > 10 -> digits.substring(1)
+            else -> digits
+        }
+        if (national.length != 10 || !national.startsWith("9")) {
+            return "${Telephony.Sms.ADDRESS} IN ($inClause)" to variants
+        }
+        val stripped = "REPLACE(REPLACE(REPLACE(REPLACE(${Telephony.Sms.ADDRESS}, ' ', ''), '-', ''), '(', ''), ')', '')"
+        return "(${Telephony.Sms.ADDRESS} IN ($inClause) OR $stripped LIKE ?)" to (variants + "%$national")
     }
 
     /**
@@ -600,16 +625,17 @@ class SmsRepository(
         val selection: String
         val selectionArgs: Array<String>
         val numberVariants = numberAddressVariants(address)
+        val numberTarget = if (numberVariants.isNotEmpty()) PhoneNumberKeys.canonical(address) else null
         if (numberVariants.isNotEmpty()) {
             // One conversation per number: every message from any form of this number, whichever
             // provider thread holds it, so the newest message is always in the page.
-            val inClause = numberVariants.joinToString(",") { "?" }
+            val (numberSql, numberArgs) = numberSelection(numberVariants, address)
             if (beforeDate != null) {
-                selection = "${Telephony.Sms.ADDRESS} IN ($inClause) AND ${Telephony.Sms.DATE} < ?"
-                selectionArgs = (numberVariants + beforeDate.toString()).toTypedArray()
+                selection = "$numberSql AND ${Telephony.Sms.DATE} < ?"
+                selectionArgs = (numberArgs + beforeDate.toString()).toTypedArray()
             } else {
-                selection = "${Telephony.Sms.ADDRESS} IN ($inClause)"
-                selectionArgs = numberVariants.toTypedArray()
+                selection = numberSql
+                selectionArgs = numberArgs.toTypedArray()
             }
         } else if (effectiveThreadId > 0) {
             val threadArgs = sameNumberThreadIds(effectiveThreadId, address).map { it.toString() }
@@ -662,6 +688,11 @@ class SmsRepository(
                 val subIdIdx = it.getColumnIndex(Telephony.Sms.SUBSCRIPTION_ID)
 
                 while (it.moveToNext() && messages.size < limit) {
+                    // The provider query is a wide net (any spacing of the number); keep only rows
+                    // that really are this number.
+                    if (numberTarget != null &&
+                        PhoneNumberKeys.canonical(it.getString(addrIdx) ?: "") != numberTarget
+                    ) continue
                     val msgId = it.getLong(idIdx)
                     val tId = it.getLong(threadIdIdx)
                     val addr = it.getString(addrIdx) ?: address
