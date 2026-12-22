@@ -519,6 +519,12 @@ class ConversationsViewModel(
         viewModelScope.launch { repository.setThreadPinned(threadId, pinned) }
     }
 
+    /** Puts the pinned conversations in this order (top first) and stores it. */
+    fun setPinnedOrder(order: List<Long>) {
+        applyPins(LinkedHashSet(order))
+        viewModelScope.launch { persistPinOrder() }
+    }
+
     /** Moves a pinned conversation one place up or down among the other pinned conversations. */
     fun movePinned(threadId: Long, up: Boolean) {
         val order = _uiState.value.pinnedThreadIds.toMutableList()
