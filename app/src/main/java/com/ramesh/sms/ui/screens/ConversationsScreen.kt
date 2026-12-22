@@ -43,6 +43,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.animateItem
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
@@ -284,6 +285,7 @@ fun ConversationsScreen(
     var pinDragId by remember { mutableStateOf<Long?>(null) }
     var pinDragOffset by remember { mutableFloatStateOf(0f) }
     var pinDragTargetCenter by remember { mutableFloatStateOf(0f) }
+    var pinDragOrder by remember { mutableStateOf<List<Long>>(emptyList()) }
     // A refused provider write used to look like "the swipe does nothing"; surface it instead.
     LaunchedEffect(state.deleteFailureTick) {
         if (state.deleteFailureTick > 0L) {
@@ -315,7 +317,7 @@ fun ConversationsScreen(
     // The target center is kept in viewport coordinates while the LazyColumn reorders underneath it.
     val pinnedOrderAtCenter: (Long, Float) -> List<Long>? = { id, center ->
         val items = inboxListState.layoutInfo.visibleItemsInfo
-        val pins = state.pinnedThreadIds.toList()
+        val pins = pinDragOrder.ifEmpty { state.pinnedThreadIds.toList() }
         if (items.none { it.key == id } || id !in pins) {
             null
         } else {
@@ -357,6 +359,7 @@ fun ConversationsScreen(
                 onStart = {
                     pinDragId = thread.threadId
                     pinDragOffset = 0f
+                    pinDragOrder = state.pinnedThreadIds.toList()
                     val item = inboxListState.layoutInfo.visibleItemsInfo
                         .find { it.key == thread.threadId }
                     pinDragTargetCenter = item?.let { it.offset + it.size / 2f } ?: 0f
@@ -364,12 +367,18 @@ fun ConversationsScreen(
                 onDrag = { dy ->
                     pinDragOffset += dy
                     pinDragTargetCenter += dy
-                    pinnedOrderAtCenter(thread.threadId, pinDragTargetCenter)
-                        ?.let { viewModel.setPinnedOrder(it) }
+                    pinnedOrderAtCenter(thread.threadId, pinDragTargetCenter)?.let { order ->
+                        if (order != pinDragOrder) {
+                            pinDragOrder = order
+                            viewModel.previewPinnedOrder(order)
+                        }
+                    }
                 },
                 onEnd = {
+                    if (pinDragOrder.isNotEmpty()) viewModel.setPinnedOrder(pinDragOrder)
                     pinDragId = null
                     pinDragOffset = 0f
+                    pinDragOrder = emptyList()
                 }
             )
         } else {
@@ -1405,6 +1414,7 @@ private fun ConversationsInboxList(
                 onMarkRead = { onMarkRead?.invoke(thread.threadId) }
             ) {
                 ConversationItem(
+                    modifier = Modifier.animateItem(),
                     thread = thread,
                     selectedIds = selectedIds,
                     isSelectionMode = isSelectionMode,
@@ -1454,6 +1464,7 @@ private fun ConversationsInboxList(
 
 @Composable
 private fun ConversationItem(
+    modifier: Modifier = Modifier,
     thread: ConversationThread,
     selectedIds: Set<Long>,
     isSelectionMode: Boolean,
@@ -1523,7 +1534,7 @@ private fun ConversationItem(
     }
 
     Row(
-        modifier = Modifier
+        modifier = modifier
             .fillMaxWidth()
             .graphicsLayer {
                 val dragging = pinDrag?.isDragged == true

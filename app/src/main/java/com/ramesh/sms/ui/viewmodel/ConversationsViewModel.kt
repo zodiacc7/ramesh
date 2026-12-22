@@ -521,7 +521,14 @@ class ConversationsViewModel(
         viewModelScope.launch { repository.setThreadPinned(threadId, pinned) }
     }
 
-    /** Puts the pinned conversations in this order (top first) and stores it. */
+    /** Updates the visible pin order during a drag without writing to storage on every pointer event. */
+    fun previewPinnedOrder(order: List<Long>) {
+        if (order != _uiState.value.pinnedThreadIds.toList()) {
+            applyPins(LinkedHashSet(order))
+        }
+    }
+
+    /** Puts the pinned conversations in this order (top first) and stores it once the drag ends. */
     fun setPinnedOrder(order: List<Long>) {
         applyPins(LinkedHashSet(order))
         viewModelScope.launch { persistPinOrder() }
