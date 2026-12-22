@@ -56,7 +56,6 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Contacts
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.DeleteOutline
-import androidx.compose.material.icons.filled.DragHandle
 import androidx.compose.material.icons.filled.Deselect
 import androidx.compose.material.icons.filled.DriveFileMove
 import androidx.compose.material.icons.filled.Edit
@@ -169,7 +168,7 @@ import java.util.Locale
 import kotlin.math.abs
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
-import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.ui.input.pointer.pointerInput
 
 private val ListBottomFabPadding = 88.dp
@@ -1520,9 +1519,24 @@ private fun ConversationItem(
                 }
             )
             .then(selectionAccent)
+            .pointerInput(thread.threadId, isSelected, pinDrag != null) {
+                if (isSelected && pinDrag != null) {
+                    detectDragGesturesAfterLongPress(
+                        onDragStart = { latestPinDrag?.onStart?.invoke() },
+                        onDrag = { change, amount ->
+                            change.consume()
+                            latestPinDrag?.onDrag?.invoke(amount.y)
+                        },
+                        onDragEnd = { latestPinDrag?.onEnd?.invoke() },
+                        onDragCancel = { latestPinDrag?.onEnd?.invoke() }
+                    )
+                }
+            }
             .combinedClickable(
                 onClick = onClick,
-                onLongClick = onLongClick
+                onLongClick = {
+                    if (!(isSelected && pinDrag != null)) onLongClick()
+                }
             )
             .padding(horizontal = 16.dp, vertical = 13.dp),
         verticalAlignment = Alignment.CenterVertically
@@ -1600,43 +1614,15 @@ private fun ConversationItem(
             ) {
                 if (thread.isPinned) {
                     Box(
-                        modifier = Modifier
-                            .size(32.dp)
-                            .then(
-                                if (pinDrag != null) {
-                                    Modifier.pointerInput(thread.threadId) {
-                                        detectDragGestures(
-                                            onDragStart = { latestPinDrag?.onStart?.invoke() },
-                                            onDrag = { change, amount ->
-                                                change.consume()
-                                                latestPinDrag?.onDrag?.invoke(amount.y)
-                                            },
-                                            onDragEnd = { latestPinDrag?.onEnd?.invoke() },
-                                            onDragCancel = { latestPinDrag?.onEnd?.invoke() }
-                                        )
-                                    }
-                                } else {
-                                    Modifier
-                                }
-                            ),
+                        modifier = Modifier.size(24.dp),
                         contentAlignment = Alignment.Center
                     ) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Icon(
-                                imageVector = Icons.Default.PushPin,
-                                contentDescription = stringResource(R.string.inbox_pinned),
-                                tint = MaterialTheme.colorScheme.primary,
-                                modifier = Modifier.size(13.dp)
-                            )
-                            if (pinDrag != null) {
-                                Icon(
-                                    imageVector = Icons.Default.DragHandle,
-                                    contentDescription = "Reorder pinned conversation",
-                                    tint = MaterialTheme.colorScheme.outline,
-                                    modifier = Modifier.size(16.dp)
-                                )
-                            }
-                        }
+                        Icon(
+                            imageVector = Icons.Default.PushPin,
+                            contentDescription = stringResource(R.string.inbox_pinned),
+                            tint = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.size(13.dp)
+                        )
                     }
                 }
                 Text(

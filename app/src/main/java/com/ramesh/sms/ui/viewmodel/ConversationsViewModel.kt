@@ -102,6 +102,8 @@ data class ConversationsUiState(
     val showAllTab: Boolean = true,
     /** Conversations held at the top of the list. Local only - see [pinnedThreadIds]. */
     val pinnedThreadIds: Set<Long> = emptySet(),
+    /** Forces StateFlow to publish pin-order changes because Set equality ignores iteration order. */
+    val pinOrderRevision: Long = 0L,
     /** Changes whenever a delete request came back from the provider empty handed. */
     val deleteFailureTick: Long = 0L
 )
@@ -551,7 +553,11 @@ class ConversationsViewModel(
     private fun applyPins(pins: Set<Long>) {
         val current = _uiState.value
         val flagged = withPinnedFlags(current.threads, pins)
-        _uiState.value = current.copy(pinnedThreadIds = pins, threads = flagged)
+        _uiState.value = current.copy(
+            pinnedThreadIds = pins,
+            threads = flagged,
+            pinOrderRevision = current.pinOrderRevision + 1L
+        )
         _uiState.value = _uiState.value.copy(
             filteredThreads = filterThreads(threads = flagged, query = current.searchQuery.trim())
         )
