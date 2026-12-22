@@ -280,7 +280,7 @@ fun ConversationsScreen(
     // where the system back gesture eats edge swipes.
     var threadOptions by remember { mutableStateOf<ConversationThread?>(null) }
     // A pinned conversation being dragged among the other pinned ones. The row follows the finger;
-    // its place changes once, when the finger is lifted.
+    // every crossed pin changes order immediately, and release only persists the final order.
     var pinDragId by remember { mutableStateOf<Long?>(null) }
     var pinDragTargetCenter by remember { mutableFloatStateOf(0f) }
     var pinDragOrder by remember { mutableStateOf<List<Long>>(emptyList()) }
@@ -1018,6 +1018,7 @@ fun ConversationsScreen(
                 ConversationsInboxList(
                     threads = displayedThreads,
                     listState = inboxListState,
+                    isPinDragActive = pinDragId != null,
                     pinDragFor = pinDragFor,
                     showNewSpam = state.showNewSpam,
                     selectedIds = selectedThreadIds,
@@ -1403,6 +1404,7 @@ private fun ConversationsTopBar(
 private fun ConversationsInboxList(
     threads: List<ConversationThread>,
     listState: LazyListState = rememberLazyListState(),
+    isPinDragActive: Boolean = false,
     pinDragFor: (ConversationThread) -> PinDragHandlers? = { null },
     showNewSpam: Boolean = true,
     selectedIds: Set<Long>,
@@ -1439,7 +1441,9 @@ private fun ConversationsInboxList(
                 onMarkRead = { onMarkRead?.invoke(thread.threadId) },
                 modifier = Modifier
                     .zIndex(if (isDragging) 1f else 0f)
-                    .then(if (isDragging) Modifier else Modifier.animateItem())
+                    // Placement animations feed transient coordinates back into the drag
+                    // hit-testing. Disable them for every row until the drag is committed.
+                    .then(if (isPinDragActive) Modifier else Modifier.animateItem())
             ) {
                 ConversationItem(
                     thread = thread,
