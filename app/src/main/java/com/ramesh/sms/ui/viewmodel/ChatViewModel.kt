@@ -269,8 +269,9 @@ class ChatViewModel(
             .filter { it.isNotBlank() }
             .distinct()
             .toList()
-        val isGroup = senders.size > 1
-        if (senders.size <= 1) {
+        // One person can be stored as 09… and 98…: those are one sender, not a group.
+        val people = senders.map { PhoneNumberKeys.canonical(it) }.distinct()
+        if (people.size <= 1) {
             if (_uiState.value.participantNames.isNotEmpty() || _uiState.value.isGroupThread) {
                 _uiState.value = _uiState.value.copy(participantNames = emptyMap(), isGroupThread = false)
             }
