@@ -313,29 +313,57 @@ fun ConversationsScreen(
     val inboxListState = remember(initialScrollIndex) {
         LazyListState(firstVisibleItemIndex = initialScrollIndex)
     }
-    // Calculates the live insertion point from the dragged row's finger-tracked center.
-    // The target center is kept in viewport coordinates while the LazyColumn reorders underneath it.
+    // Reorder only pinned rows that belong to the currently displayed list. The stored pin
+    // order is global, so counting pins hidden by the active tab/SIM filter here can send a row
+    // several positions too far (notably when dragging the first visible pin downward).
     val pinnedOrderAtCenter: (Long, Float) -> List<Long>? = { id, center ->
         val items = inboxListState.layoutInfo.visibleItemsInfo
-        val pins = pinDragOrder.ifEmpty { state.pinnedThreadIds.toList() }
-        if (items.none { it.key == id } || id !in pins) {
+        val allPins = pinDragOrder.ifEmpty { state.pinnedThreadIds.toList() }
+        val visibleThreads = state.filteredThreads.filter { it.threadId !in state.pendingDeleteIds }
+        val visiblePinIds = visibleThreads.asSequence()
+            .filter { it.isPinned }
+            .map { it.threadId }
+            .toSet()
+        val visiblePins = allPins.filter { it in visiblePinIds }
+        if (items.none { it.key == id } || id !in visiblePins) {
             null
         } else {
-            val others = pins.filter { it != id }
+            val visibleIndexById = visibleThreads.mapIndexed { index, thread ->
+                thread.threadId to index
+            }.toMap()
+            val firstVisibleIndex = items.minOfOrNull { item ->
+                visibleIndexById[item.key as? Long] ?: Int.MAX_VALUE
+            } ?: Int.MAX_VALUE
+            val lastVisibleIndex = items.maxOfOrNull { item ->
+                visibleIndexById[item.key as? Long] ?: Int.MIN_VALUE
+            } ?: Int.MIN_VALUE
+            val others = visiblePins.filter { it != id }
             var insertAt = 0
-            var seenVisible = false
             for (other in others) {
                 val info = items.find { it.key == other }
-                if (info == null) {
-                    if (seenVisible) break
-                    insertAt++
-                } else {
-                    seenVisible = true
+                if (info != null) {
                     if (info.offset + info.size / 2f < center) insertAt++ else break
+                } else {
+                    val otherIndex = visibleIndexById[other] ?: continue
+                    when {
+                        otherIndex < firstVisibleIndex -> insertAt++
+                        otherIndex > lastVisibleIndex -> break
+                    }
                 }
             }
-            val order = others.toMutableList().apply { add(insertAt, id) }
-            if (order == pins) null else order
+            val reorderedVisible = others.toMutableList().apply {
+                add(insertAt.coerceIn(0, size), id)
+            }
+            if (reorderedVisible == visiblePins) {
+                null
+            } else {
+                // Replace only the slots occupied by displayed pins. Hidden pins keep their
+                // relative positions in the global order and are never counted as drag targets.
+                val slots = allPins.indices.filter { allPins[it] in visiblePinIds }
+                val merged = allPins.toMutableList()
+                slots.forEachIndexed { index, slot -> merged[slot] = reorderedVisible[index] }
+                if (merged == allPins) null else merged
+            }
         }
     }
 
