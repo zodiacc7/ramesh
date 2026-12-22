@@ -288,12 +288,63 @@ class SmsRepository(
     private fun sameNumberThreadIds(threadId: Long, address: String): List<Long> {
         if (address.isBlank()) return listOf(threadId)
         val target = PhoneNumberKeys.canonical(address)
-        val rows = readThreadRows() ?: return listOf(threadId)
-        val canonicalAddresses = loadCanonicalAddressMap()
-        val ids = rows.filter {
-            PhoneNumberKeys.canonical(resolveRecipientAddress(it.recipientIds, canonicalAddresses)) == target
-        }.map { it.threadId }
-        return (ids + threadId).distinct()
+        val fromRows = readThreadRows()?.let { rows ->
+            val canonicalAddresses = loadCanonicalAddressMap()
+            rows.filter {
+                PhoneNumberKeys.canonical(resolveRecipientAddress(it.recipientIds, canonicalAddresses)) == target
+            }.map { it.threadId }
+        }.orEmpty()
+        // Every thread that actually holds a message from this number, even when the conversation
+        // list does not list it (the list is the less reliable of the two).
+        val fromMessages = threadIdsHoldingNumber(address)
+        return (fromRows + fromMessages + threadId).filter { it > 0L }.distinct()
+    }
+
+    /** Thread ids of every SMS whose address is one of this number's variants. */
+    private fun threadIdsHoldingNumber(address: String): List<Long> {
+        val variants = numberAddressVariants(address)
+        if (variants.isEmpty()) return emptyList()
+        val ids = LinkedHashSet<Long>()
+        try {
+            context.contentResolver.query(
+                Telephony.Sms.CONTENT_URI,
+                arrayOf(Telephony.Sms.THREAD_ID),
+                "${Telephony.Sms.ADDRESS} IN (${variants.joinToString(",") { "?" }})",
+                variants.toTypedArray(),
+                null
+            )?.use { c ->
+                val idx = c.getColumnIndexOrThrow(Telephony.Sms.THREAD_ID)
+                while (c.moveToNext()) ids.add(c.getLong(idx))
+            }
+        } catch (e: Exception) {
+            Log.w(TAG, "Could not list threads for a number", e)
+        }
+        return ids.toList()
+    }
+
+    /**
+     * The exact ways one number is written in the provider: `09…`, `989…`, `+989…`, `9…`, plus the
+     * raw address. Only Iranian mobiles are expanded, so a foreign number that shares its last
+     * digits is never pulled in.
+     */
+    private fun numberAddressVariants(address: String): List<String> {
+        if (address.isBlank()) return emptyList()
+        val digits = PhoneNumberKeys.digitsOnly(address)
+        val national = when {
+            digits.startsWith("98") && digits.length > 10 -> digits.substring(2)
+            digits.startsWith("0") && digits.length > 10 -> digits.substring(1)
+            else -> digits
+        }
+        val variants = LinkedHashSet<String>()
+        variants.add(address.trim())
+        if (digits.isNotEmpty()) variants.add(digits)
+        if (national.length == 10 && national.startsWith("9")) {
+            variants.add(national)
+            variants.add("0$national")
+            variants.add("98$national")
+            variants.add("+98$national")
+        }
+        return variants.toList()
     }
 
     /**
@@ -306,7 +357,10 @@ class SmsRepository(
         return groups.values.map { group ->
             if (group.size == 1) return@map group.single()
             val newest = group.maxByOrNull { it.date } ?: group.first()
+            // The oldest thread id names the row: it does not change when a new message lands in
+            // another thread of the same number, so the row's pin and selection stay put.
             newest.copy(
+                threadId = group.minOf { it.threadId },
                 messageCount = group.sumOf { it.messageCount },
                 unreadCount = group.sumOf { it.unreadCount },
                 normalUnreadCount = group.sumOf { it.normalUnreadCount },
@@ -545,7 +599,19 @@ class SmsRepository(
 
         val selection: String
         val selectionArgs: Array<String>
-        if (effectiveThreadId > 0) {
+        val numberVariants = numberAddressVariants(address)
+        if (numberVariants.isNotEmpty()) {
+            // One conversation per number: every message from any form of this number, whichever
+            // provider thread holds it, so the newest message is always in the page.
+            val inClause = numberVariants.joinToString(",") { "?" }
+            if (beforeDate != null) {
+                selection = "${Telephony.Sms.ADDRESS} IN ($inClause) AND ${Telephony.Sms.DATE} < ?"
+                selectionArgs = (numberVariants + beforeDate.toString()).toTypedArray()
+            } else {
+                selection = "${Telephony.Sms.ADDRESS} IN ($inClause)"
+                selectionArgs = numberVariants.toTypedArray()
+            }
+        } else if (effectiveThreadId > 0) {
             val threadArgs = sameNumberThreadIds(effectiveThreadId, address).map { it.toString() }
             val inClause = threadArgs.joinToString(",") { "?" }
             if (beforeDate != null) {
@@ -1781,6 +1847,8 @@ class SmsRepository(
 
     suspend fun movePinnedThread(threadId: Long, up: Boolean) =
         dbHelper.movePinnedThread(threadId, up)
+
+    suspend fun setPinOrder(threadIds: List<Long>) = dbHelper.setPinOrder(threadIds)
 
     suspend fun createTab(
         name: String,
