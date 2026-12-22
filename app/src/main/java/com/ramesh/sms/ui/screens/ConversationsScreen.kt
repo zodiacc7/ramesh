@@ -382,8 +382,8 @@ fun ConversationsScreen(
                                     // Reordering the first pin changes that key's index and can
                                     // scroll the whole list. Keep the viewport's numeric anchor.
                                     inboxListState.requestScrollToItem(
-                                        layout.firstVisibleItemIndex,
-                                        layout.firstVisibleItemScrollOffset
+                                        inboxListState.firstVisibleItemIndex,
+                                        inboxListState.firstVisibleItemScrollOffset
                                     )
                                     swapped = true
                                 }
@@ -415,8 +415,8 @@ fun ConversationsScreen(
                                     viewModel.previewPinnedOrder(merged)
                                     // Preserve the viewport position when a row moves into slot 0.
                                     inboxListState.requestScrollToItem(
-                                        layout.firstVisibleItemIndex,
-                                        layout.firstVisibleItemScrollOffset
+                                        inboxListState.firstVisibleItemIndex,
+                                        inboxListState.firstVisibleItemScrollOffset
                                     )
                                 }
                             }
