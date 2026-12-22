@@ -101,7 +101,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -283,7 +282,6 @@ fun ConversationsScreen(
     // A pinned conversation being dragged among the other pinned ones. The row follows the finger;
     // its place changes once, when the finger is lifted.
     var pinDragId by remember { mutableStateOf<Long?>(null) }
-    var pinDragOffset by remember { mutableFloatStateOf(0f) }
     var pinDragTargetCenter by remember { mutableFloatStateOf(0f) }
     var pinDragOrder by remember { mutableStateOf<List<Long>>(emptyList()) }
     // A refused provider write used to look like "the swipe does nothing"; surface it instead.
@@ -367,33 +365,31 @@ fun ConversationsScreen(
         }
     }
 
-    // After each live reorder, compensate for the row's new layout offset so it remains under
-    // the finger instead of jumping by the distance it moved in the list.
-    LaunchedEffect(state.pinOrderRevision, pinDragId) {
-        val id = pinDragId ?: return@LaunchedEffect
-        withFrameNanos { }
-        val me = inboxListState.layoutInfo.visibleItemsInfo.find { it.key == id }
-        if (me != null) {
-            pinDragOffset = pinDragTargetCenter - (me.offset + me.size / 2f)
-        }
-    }
+    // Keep the dragged row at the finger's viewport position by deriving its translation
+    // from the latest LazyColumn layout. A frame-delayed offset correction races the next layout
+    // pass and is what caused the row to jump after crossing another pinned conversation.
     // A long press selects the row (as for any row). A selected pinned row can then be dragged to
     // another place among the pinned rows; nothing else in the list is affected.
     val pinDragFor: (ConversationThread) -> PinDragHandlers? = { thread ->
         if (thread.isPinned && (!isSelectionMode || thread.threadId in selectedThreadIds)) {
+            val currentCenter = if (pinDragId == thread.threadId) {
+                inboxListState.layoutInfo.visibleItemsInfo
+                    .find { it.key == thread.threadId }
+                    ?.let { it.offset + it.size / 2f }
+            } else {
+                null
+            }
             PinDragHandlers(
                 isDragged = pinDragId == thread.threadId,
-                offset = pinDragOffset,
+                offset = if (currentCenter != null) pinDragTargetCenter - currentCenter else 0f,
                 onStart = {
                     pinDragId = thread.threadId
-                    pinDragOffset = 0f
                     pinDragOrder = state.pinnedThreadIds.toList()
                     val item = inboxListState.layoutInfo.visibleItemsInfo
                         .find { it.key == thread.threadId }
                     pinDragTargetCenter = item?.let { it.offset + it.size / 2f } ?: 0f
                 },
                 onDrag = { dy ->
-                    pinDragOffset += dy
                     pinDragTargetCenter += dy
                     pinnedOrderAtCenter(thread.threadId, pinDragTargetCenter)?.let { order ->
                         if (order != pinDragOrder) {
@@ -405,7 +401,6 @@ fun ConversationsScreen(
                 onEnd = {
                     if (pinDragOrder.isNotEmpty()) viewModel.setPinnedOrder(pinDragOrder)
                     pinDragId = null
-                    pinDragOffset = 0f
                     pinDragOrder = emptyList()
                 }
             )
