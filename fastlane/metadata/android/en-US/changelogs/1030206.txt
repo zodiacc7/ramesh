@@ -1,0 +1,4 @@
+Ramesh 1.3.2.06 Preview
+
+• Fixed a Kotlin compilation error in the inbox scroll anchoring logic for pinned conversation reordering.
+• Preserved the first-visible index and scroll offset during live pin reordering.
