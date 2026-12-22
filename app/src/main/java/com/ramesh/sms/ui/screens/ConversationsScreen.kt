@@ -56,6 +56,7 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Contacts
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.DeleteOutline
+import androidx.compose.material.icons.filled.DragHandle
 import androidx.compose.material.icons.filled.Deselect
 import androidx.compose.material.icons.filled.DriveFileMove
 import androidx.compose.material.icons.filled.Edit
@@ -168,7 +169,7 @@ import java.util.Locale
 import kotlin.math.abs
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
-import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
+import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.ui.input.pointer.pointerInput
 
 private val ListBottomFabPadding = 88.dp
@@ -1523,23 +1524,6 @@ private fun ConversationItem(
                 onClick = onClick,
                 onLongClick = onLongClick
             )
-            .then(
-                if (pinDrag != null) {
-                    Modifier.pointerInput(thread.threadId) {
-                        detectDragGesturesAfterLongPress(
-                            onDragStart = { latestPinDrag?.onStart?.invoke() },
-                            onDrag = { change, amount ->
-                                change.consume()
-                                latestPinDrag?.onDrag?.invoke(amount.y)
-                            },
-                            onDragEnd = { latestPinDrag?.onEnd?.invoke() },
-                            onDragCancel = { latestPinDrag?.onEnd?.invoke() }
-                        )
-                    }
-                } else {
-                    Modifier
-                }
-            )
             .padding(horizontal = 16.dp, vertical = 13.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
@@ -1615,16 +1599,45 @@ private fun ConversationItem(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 if (thread.isPinned) {
-                    // Small and quiet: the pin is there so a long list can be scanned, not so it
-                    // competes with the unread badge.
-                    Icon(
-                        imageVector = Icons.Default.PushPin,
-                        contentDescription = stringResource(R.string.inbox_pinned),
-                        tint = MaterialTheme.colorScheme.primary,
+                    Box(
                         modifier = Modifier
-                            .size(13.dp)
-                            .padding(end = 4.dp)
-                    )
+                            .size(32.dp)
+                            .then(
+                                if (pinDrag != null) {
+                                    Modifier.pointerInput(thread.threadId) {
+                                        detectDragGestures(
+                                            onDragStart = { latestPinDrag?.onStart?.invoke() },
+                                            onDrag = { change, amount ->
+                                                change.consume()
+                                                latestPinDrag?.onDrag?.invoke(amount.y)
+                                            },
+                                            onDragEnd = { latestPinDrag?.onEnd?.invoke() },
+                                            onDragCancel = { latestPinDrag?.onEnd?.invoke() }
+                                        )
+                                    }
+                                } else {
+                                    Modifier
+                                }
+                            ),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Icon(
+                                imageVector = Icons.Default.PushPin,
+                                contentDescription = stringResource(R.string.inbox_pinned),
+                                tint = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.size(13.dp)
+                            )
+                            if (pinDrag != null) {
+                                Icon(
+                                    imageVector = Icons.Default.DragHandle,
+                                    contentDescription = "Reorder pinned conversation",
+                                    tint = MaterialTheme.colorScheme.outline,
+                                    modifier = Modifier.size(16.dp)
+                                )
+                            }
+                        }
+                    }
                 }
                 Text(
                     text = displayName,
