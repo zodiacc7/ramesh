@@ -5,8 +5,8 @@ import com.ramesh.sms.data.model.FilterAction
 import com.ramesh.sms.data.model.FilterRule
 import com.ramesh.sms.data.util.PhoneNumberKeys
 import com.ramesh.sms.data.util.UserPreferences
-import java.util.concurrent.ConcurrentHashMap
-import java.util.regex.Pattern
+import com.google.re2j.Pattern
+import java.util.LinkedHashMap
 
 data class FilterResult(
     val action: FilterAction,
@@ -194,7 +194,14 @@ class SmsFilterEngine(
             return FilterResult(action = FilterAction.NORMAL)
         }
 
-        private val compiledPatterns = ConcurrentHashMap<String, Pattern>()
+        private const val MAX_REGEX_PATTERN_LENGTH = 4096
+        private const val MAX_REGEX_SAMPLE_LENGTH = 65_536
+        private const val MAX_COMPILED_REGEXES = 512
+
+        private val compiledPatterns = object : LinkedHashMap<String, Pattern>(128, 0.75f, true) {
+            override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, Pattern>?): Boolean =
+                size > MAX_COMPILED_REGEXES
+        }
         private val arabicDiacritics = Regex("[\\u064B-\\u065F\\u0670\\u06D6-\\u06ED]")
 
         /**
@@ -225,9 +232,14 @@ class SmsFilterEngine(
         )
 
         private fun compiledPattern(patternStr: String, flags: Int): Pattern {
+            require(patternStr.length <= MAX_REGEX_PATTERN_LENGTH) {
+                "Regex is too long (maximum $MAX_REGEX_PATTERN_LENGTH characters)"
+            }
             val cacheKey = "$flags\u0000$patternStr"
-            return compiledPatterns.getOrPut(cacheKey) {
-                Pattern.compile(patternStr, flags)
+            synchronized(compiledPatterns) {
+                return compiledPatterns[cacheKey] ?: Pattern.compile(patternStr, flags).also {
+                    compiledPatterns[cacheKey] = it
+                }
             }
         }
 
@@ -262,7 +274,7 @@ class SmsFilterEngine(
             return try {
                 if (rule.category == com.ramesh.sms.data.model.RuleCategory.PROMO_PREFIX) {
                     if (rule.isRegex) {
-                        val pattern = compiledPattern(rule.pattern, Pattern.CASE_INSENSITIVE or Pattern.UNICODE_CASE)
+                        val pattern = compiledPattern(rule.pattern, Pattern.CASE_INSENSITIVE)
                         pattern.matcher(sanitizedSender).find() ||
                             (normalizedSender != sanitizedSender && pattern.matcher(normalizedSender).find())
                     } else {
@@ -273,7 +285,7 @@ class SmsFilterEngine(
                     if (rule.isRegex) {
                         compiledPattern(
                             compiled.normalizedPattern,
-                            Pattern.CASE_INSENSITIVE or Pattern.UNICODE_CASE or Pattern.DOTALL
+                            Pattern.CASE_INSENSITIVE or Pattern.DOTALL
                         ).matcher(body).find()
                     } else {
                         body.contains(compiled.normalizedPattern, ignoreCase = true)
@@ -309,6 +321,13 @@ class SmsFilterEngine(
                 return RegexTestResult(isValid = false, isMatch = false, errorMessage = "Pattern cannot be empty")
             }
 
+            if (isRegex && patternStr.length > MAX_REGEX_PATTERN_LENGTH) {
+                return RegexTestResult(false, false, errorMessage = "Regex is too long (maximum $MAX_REGEX_PATTERN_LENGTH characters)")
+            }
+            if (sampleText.length > MAX_REGEX_SAMPLE_LENGTH) {
+                return RegexTestResult(false, false, errorMessage = "Sample text is too long (maximum $MAX_REGEX_SAMPLE_LENGTH characters)")
+            }
+
             val normalizedSample = normalizePersianText(sampleText)
             val normalizedPattern = normalizePersianText(patternStr)
 
@@ -319,7 +338,7 @@ class SmsFilterEngine(
             }
 
             return try {
-                val pattern = Pattern.compile(normalizedPattern, Pattern.CASE_INSENSITIVE or Pattern.UNICODE_CASE or Pattern.DOTALL)
+                val pattern = Pattern.compile(normalizedPattern, Pattern.CASE_INSENSITIVE or Pattern.DOTALL)
                 val matcher = pattern.matcher(normalizedSample)
                 val found = mutableListOf<String>()
                 while (matcher.find()) {
