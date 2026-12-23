@@ -850,7 +850,7 @@ l.snpy.ir/iouvc"""
 
     @Test
     fun javaUnicodeEscapesRemainSupportedByRe2Rules() {
-        val result = SmsFilterEngine.testPattern("[\\\\u0600-\\\\u06FF]+", true, "سلام")
+        val result = SmsFilterEngine.testPattern("[\\u0600-\\u06FF]+", true, "سلام")
 
         assertTrue(result.isValid)
         assertTrue(result.isMatch)
