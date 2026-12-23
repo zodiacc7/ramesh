@@ -26,6 +26,7 @@ import com.ramesh.sms.data.model.SenderTab
 import com.ramesh.sms.data.model.SimInfo
 import com.ramesh.sms.data.repository.SmsRepository
 import com.ramesh.sms.data.util.AppLanguage
+import com.ramesh.sms.data.util.ConversationDraftStore
 import com.ramesh.sms.data.util.AppPreferences
 import com.ramesh.sms.data.util.JalaliScope
 import com.ramesh.sms.data.util.showsJalaliDates
@@ -122,6 +123,7 @@ class ConversationsViewModel(
     constructor(application: Application) : this(application, AppPreferences(application))
 
     private val repository = SmsRepository(application, userPreferences)
+    private val draftStore = ConversationDraftStore(application)
     private val dbHelper = RameshDatabaseHelper.getInstance(application)
     private var searchJob: Job? = null
     private val pendingDeletes = mutableMapOf<Long, Job>()
@@ -400,7 +402,7 @@ class ConversationsViewModel(
             _uiState.value = _uiState.value.copy(pinnedThreadIds = pins)
         }
         if (cached.isNotEmpty() && _uiState.value.threads.isEmpty()) {
-            val cachedWithPins = withPinnedFlags(cached, pins)
+            val cachedWithPins = withPinnedFlags(withDraftSnippets(cached), pins)
             _uiState.value = _uiState.value.copy(
                 isLoading = false,
                 threads = cachedWithPins,
@@ -413,7 +415,7 @@ class ConversationsViewModel(
         try {
             val loaded = repository.loadThreads()
             val currentQuery = _uiState.value.searchQuery.trim()
-            val loadedWithPins = withPinnedFlags(loaded.threads, pins)
+            val loadedWithPins = withPinnedFlags(withDraftSnippets(loaded.threads), pins)
             _uiState.value = _uiState.value.copy(
                 isLoading = false,
                 threads = loadedWithPins,
@@ -447,6 +449,13 @@ class ConversationsViewModel(
             )
         }
     }
+
+    /** Draft text replaces the SMS snippet in the inbox until it is sent or cleared. */
+    private fun withDraftSnippets(threads: List<ConversationThread>): List<ConversationThread> =
+        threads.map { thread ->
+            val draft = draftStore.get(thread.address)
+            if (draft.isNotBlank()) thread.copy(snippet = "Draft: $draft") else thread
+        }
 
     private fun scheduleSilentReload() {
         observerDebounceJob?.cancel()

@@ -1,6 +1,11 @@
 package com.ramesh.sms
 
 import com.ramesh.sms.receiver.SmsSendTracker
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -101,5 +106,35 @@ class SmsSendTrackerTest {
 
     assertTrue(deferred.isCompleted)
     assertTrue(deferred.getCompleted())
+  }
+
+  @Test
+  fun timeoutAlwaysRemovesTrackedState() = runBlocking {
+    val before = SmsSendTracker.trackedCountForTests()
+    val deferred = SmsSendTracker.register(4001, 3)
+
+    val result = SmsSendTracker.await(4001, deferred, 10)
+
+    assertFalse(result)
+    assertTrue(deferred.isCompleted)
+    assertFalse(deferred.getCompleted())
+    assertEquals(before, SmsSendTracker.trackedCountForTests())
+    SmsSendTracker.onPartResult(4001, 3, true)
+    assertFalse(deferred.getCompleted())
+  }
+
+  @Test
+  fun cancellationAlwaysRemovesTrackedState() = runBlocking {
+    val before = SmsSendTracker.trackedCountForTests()
+    val deferred = SmsSendTracker.register(4002, 2)
+    val waiter = launch(start = CoroutineStart.UNDISPATCHED) {
+      SmsSendTracker.await(4002, deferred, 10_000)
+    }
+
+    waiter.cancelAndJoin()
+
+    assertEquals(before, SmsSendTracker.trackedCountForTests())
+    assertTrue(deferred.isCompleted)
+    assertFalse(deferred.getCompleted())
   }
 }
