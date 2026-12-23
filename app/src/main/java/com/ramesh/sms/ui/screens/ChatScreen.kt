@@ -412,11 +412,11 @@ fun ChatScreen(
                 } else {
                     viewModel.clearDraft()
                     if (!result.storedInProvider) {
-                    Toast.makeText(
-                        context,
-                        "Ramesh must be the default SMS app for sent messages to appear",
-                        Toast.LENGTH_LONG
-                    ).show()
+                        Toast.makeText(
+                            context,
+                            "Ramesh must be the default SMS app for sent messages to appear",
+                            Toast.LENGTH_LONG
+                        ).show()
                     }
                 }
             }
