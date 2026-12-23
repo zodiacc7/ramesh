@@ -1,0 +1,11 @@
+Ramesh 1.4.0.1 (preview)
+
+• Replaced Java's backtracking regex engine with RE2/J to prevent catastrophic backtracking while evaluating incoming SMS.
+• Added bounded regex compilation caching and input limits in the regex playground.
+• Converted built-in Persian word-boundary rules to RE2-compatible expressions and migrated unchanged saved defaults.
+• Database migrations now fail visibly and abort on unexpected errors instead of silently continuing with a partially upgraded schema.
+• Failed Telephony SMS deletion now preserves thread records and spam metadata rather than continuing a partial cleanup.
+• SMS send tracking is always released after acknowledgement, timeout, or coroutine cancellation.
+• Extracted merged-conversation aggregation into a testable component.
+• Prevented conversations with empty sender addresses from being merged together.
+• Added regression tests for merged conversation identity and aggregation, unresolved recipients, regex safety, and send-tracker timeout cleanup.
