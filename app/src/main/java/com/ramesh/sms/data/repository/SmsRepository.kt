@@ -373,12 +373,6 @@ class SmsRepository(
     }
 
     /**
-     * Shows one row per phone number. The newest thread stands for the group; counts and flags are
-     * combined so nothing from the other thread is lost.
-     */
-    // Conversation grouping is implemented by ConversationMerger and covered by JVM tests.
-
-    /**
      * Reads the thread list from the provider, newest first.
      *
      * Returns null when the cursor could not be opened (no permission, provider unavailable), which
