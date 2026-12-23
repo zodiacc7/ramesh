@@ -831,4 +831,31 @@ l.snpy.ir/iouvc"""
             }
         }
     }
+
+    @Test
+    fun re2EngineHandlesNestedQuantifiersWithoutBacktracking() {
+        val result = SmsFilterEngine.testPattern("(a+)+$", true, "a".repeat(20_000) + "!")
+
+        assertTrue(result.isValid)
+        assertFalse(result.isMatch)
+    }
+
+    @Test
+    fun regexPlaygroundRejectsOversizedPatterns() {
+        val result = SmsFilterEngine.testPattern("a".repeat(4097), true, "a")
+
+        assertFalse(result.isValid)
+        assertTrue(result.errorMessage.orEmpty().contains("too long"))
+    }
+
+    @Test
+    fun predefinedWordBoundaryRulesWorkWithoutLookaround() {
+        val honorific = PredefinedRules.getDefaultRules().first { it.id == -9L }
+        assertTrue(SmsFilterEngine.testPattern(honorific.pattern, true, "پیام امام").isMatch)
+        assertFalse(SmsFilterEngine.testPattern(honorific.pattern, true, "برامام").isMatch)
+
+        val vanity = PredefinedRules.getDefaultRules().first { it.id == -25L }
+        assertTrue(SmsFilterEngine.testPattern(vanity.pattern, true, "شماره رند").isMatch)
+        assertFalse(SmsFilterEngine.testPattern(vanity.pattern, true, "برند").isMatch)
+    }
 }
