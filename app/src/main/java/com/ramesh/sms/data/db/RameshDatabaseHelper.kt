@@ -273,7 +273,7 @@ class RameshDatabaseHelper private constructor(context: Context) :
                 migrate("predefined rule ${legacy.first} regex compatibility") {
                     db.execSQL(
                         "UPDATE predefined_rule_settings SET pattern = ? WHERE rule_id = ? AND pattern = ?",
-                        arrayOf(compatible.second, legacy.first, legacy.second)
+                        arrayOf<Any>(compatible.second, legacy.first, legacy.second)
                     )
                 }
             }
