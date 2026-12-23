@@ -260,6 +260,24 @@ class RameshDatabaseHelper private constructor(context: Context) :
                 )
             }
         }
+        if (oldVersion < 10) {
+            val legacyPatterns = listOf(
+                -9L to "(?<![\\u0600-\\u06FF])(امام|حاجی?)(?![\\u0600-\\u06FF])",
+                -25L to "(?<![\\u0600-\\u06FF])ر\\s*ن\\s*د(?![\\u0600-\\u06FF])"
+            )
+            val compatiblePatterns = listOf(
+                -9L to "(^|[^\\u0600-\\u06FF])(امام|حاجی?)([^\\u0600-\\u06FF]|$)",
+                -25L to "(^|[^\\u0600-\\u06FF])ر\\s*ن\\s*د([^\\u0600-\\u06FF]|$)"
+            )
+            legacyPatterns.zip(compatiblePatterns).forEach { (legacy, compatible) ->
+                migrate("predefined rule ${legacy.first} regex compatibility") {
+                    db.execSQL(
+                        "UPDATE predefined_rule_settings SET pattern = ? WHERE rule_id = ? AND pattern = ?",
+                        arrayOf(compatible.second, legacy.first, legacy.second)
+                    )
+                }
+            }
+        }
     }
 
     /**
@@ -275,11 +293,12 @@ class RameshDatabaseHelper private constructor(context: Context) :
         try {
             action()
         } catch (e: SQLiteException) {
-            if (e.message?.contains("duplicate column", ignoreCase = true) != true) {
-                Log.w(TAG, "Schema migration step '$step' failed", e)
-            }
+            if (e.message?.contains("duplicate column", ignoreCase = true) == true) return
+            Log.e(TAG, "Schema migration step '$step' failed; aborting database upgrade", e)
+            throw e
         } catch (e: Exception) {
-            Log.w(TAG, "Schema migration step '$step' failed", e)
+            Log.e(TAG, "Schema migration step '$step' failed; aborting database upgrade", e)
+            throw e
         }
     }
 
@@ -2042,7 +2061,7 @@ class RameshDatabaseHelper private constructor(context: Context) :
     companion object {
         private const val TAG = "RameshDatabaseHelper"
         private const val DATABASE_NAME = "ramesh_filters.db"
-        private const val DATABASE_VERSION = 9
+        private const val DATABASE_VERSION = 10
 
         /** Prefix marking a `sender_tab_members` row as a group keyword instead of a sender. */
         private const val TAB_KEYWORD_PREFIX = "kw:"
