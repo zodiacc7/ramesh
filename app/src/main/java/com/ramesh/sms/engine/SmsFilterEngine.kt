@@ -202,6 +202,14 @@ class SmsFilterEngine(
             override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, Pattern>?): Boolean =
                 size > MAX_COMPILED_REGEXES
         }
+
+        private val javaUnicodeEscapes = Regex("""\\u([0-9a-fA-F]{4})""")
+
+        /** Translate Java's \\uXXXX escapes to the equivalent RE2 hexadecimal syntax. */
+        private fun toRe2Syntax(pattern: String): String =
+            javaUnicodeEscapes.replace(pattern) { match ->
+                "\\x{${match.groupValues[1]}}"
+            }
         private val arabicDiacritics = Regex("[\\u064B-\\u065F\\u0670\\u06D6-\\u06ED]")
 
         /**
@@ -237,7 +245,7 @@ class SmsFilterEngine(
             }
             val cacheKey = "$flags\u0000$patternStr"
             synchronized(compiledPatterns) {
-                return compiledPatterns[cacheKey] ?: Pattern.compile(patternStr, flags).also {
+                return compiledPatterns[cacheKey] ?: Pattern.compile(toRe2Syntax(patternStr), flags).also {
                     compiledPatterns[cacheKey] = it
                 }
             }
@@ -338,7 +346,7 @@ class SmsFilterEngine(
             }
 
             return try {
-                val pattern = Pattern.compile(normalizedPattern, Pattern.CASE_INSENSITIVE or Pattern.DOTALL)
+                val pattern = Pattern.compile(toRe2Syntax(normalizedPattern), Pattern.CASE_INSENSITIVE or Pattern.DOTALL)
                 val matcher = pattern.matcher(normalizedSample)
                 val found = mutableListOf<String>()
                 while (matcher.find()) {
