@@ -203,7 +203,7 @@ class SmsFilterEngine(
                 size > MAX_COMPILED_REGEXES
         }
 
-        private val javaUnicodeEscapes = Regex("""\\u([0-9a-fA-F]{4})""")
+        private val javaUnicodeEscapes = Regex("""(?<!\\)\\u([0-9a-fA-F]{4})""")
 
         /** Translate Java's \\uXXXX escapes to the equivalent RE2 hexadecimal syntax. */
         private fun toRe2Syntax(pattern: String): String =
