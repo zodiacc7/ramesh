@@ -37,8 +37,8 @@ android {
         applicationId = "com.ramesh.sms"
         minSdk = 26
         targetSdk = 36
-        versionCode = 1030299
-        versionName = "1.3.2"
+        versionCode = 1040001
+        versionName = "1.4.0.1"
     }
 
     signingConfigs {
@@ -153,5 +153,6 @@ dependencies {
 
   // Kotlinx Serialization JSON
   implementation(libs.kotlinx.serialization.json)
+  implementation(libs.re2j)
 }
 

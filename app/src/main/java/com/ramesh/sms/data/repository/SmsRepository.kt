@@ -38,7 +38,6 @@ import com.ramesh.sms.receiver.SmsSendTracker
 import com.ramesh.sms.receiver.SmsSentReceiver
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import kotlinx.coroutines.withTimeoutOrNull
 import java.util.concurrent.atomic.AtomicLong
 
 private const val TAG = "SmsRepository"
@@ -269,7 +268,7 @@ class SmsRepository(
                 )
             }
 
-            val listed = mergeSameNumberThreads(threads)
+            val listed = ConversationMerger.merge(threads)
             dbHelper.replaceCachedThreads(listed)
             ThreadsLoadResult(
                 threads = listed,
@@ -371,35 +370,6 @@ class SmsRepository(
             variants.add("+98$national")
         }
         return variants.toList()
-    }
-
-    /**
-     * Shows one row per phone number. The newest thread stands for the group; counts and flags are
-     * combined so nothing from the other thread is lost.
-     */
-    private fun mergeSameNumberThreads(threads: List<ConversationThread>): List<ConversationThread> {
-        val groups = threads.groupBy { PhoneNumberKeys.canonical(it.address) }
-        if (groups.size == threads.size) return threads.sortedByDescending { it.date }
-        return groups.values.map { group ->
-            if (group.size == 1) return@map group.single()
-            val newest = group.maxByOrNull { it.date } ?: group.first()
-            // The oldest thread id names the row: it does not change when a new message lands in
-            // another thread of the same number, so the row's pin and selection stay put.
-            newest.copy(
-                threadId = group.minOf { it.threadId },
-                messageCount = group.sumOf { it.messageCount },
-                unreadCount = group.sumOf { it.unreadCount },
-                normalUnreadCount = group.sumOf { it.normalUnreadCount },
-                newSpamCount = group.maxOf { it.newSpamCount },
-                hasSpam = group.any { it.hasSpam },
-                isUnreadSpam = group.any { it.isUnreadSpam },
-                spamOnly = group.all { it.spamOnly },
-                isPinned = group.any { it.isPinned },
-                contactName = newest.contactName ?: group.firstNotNullOfOrNull { it.contactName },
-                photoUri = newest.photoUri ?: group.firstNotNullOfOrNull { it.photoUri },
-                contactLookupUri = newest.contactLookupUri ?: group.firstNotNullOfOrNull { it.contactLookupUri }
-            )
-        }.sortedByDescending { it.date }
     }
 
     /**
@@ -1015,7 +985,7 @@ class SmsRepository(
         }
 
         // Wait for radio-level acknowledgement; carriers normally ack within seconds.
-        val confirmed = runCatching { withTimeoutOrNull(SEND_ACK_TIMEOUT_MS) { sentAck.await() } }.getOrNull() == true
+        val confirmed = SmsSendTracker.await(token, sentAck, SEND_ACK_TIMEOUT_MS)
 
         if (confirmed && messageId > 0) {
             threadIdForMessage(messageId)?.let { pruneThread(it) }
@@ -1425,7 +1395,6 @@ class SmsRepository(
             if (address.isNotBlank()) addresses.add(address)
         }
 
-        var smsOk = true
         try {
             for (chunk in ids.chunked(SQLITE_IN_CHUNK_SIZE)) {
                 val placeholders = chunk.joinToString(",") { "?" }
@@ -1437,8 +1406,8 @@ class SmsRepository(
                 )
             }
         } catch (e: Exception) {
-            Log.e(TAG, "Failed to delete SMS for threads $ids", e)
-            smsOk = false
+            Log.e(TAG, "Failed to delete SMS for threads $ids; preserving thread metadata", e)
+            return@withContext false
         }
 
         for (id in ids) {
@@ -1458,7 +1427,7 @@ class SmsRepository(
             }
         }
 
-        smsOk
+        true
     }
 
     private fun lookupSmsAddressForThread(threadId: Long): String {
