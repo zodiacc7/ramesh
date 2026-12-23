@@ -849,6 +849,14 @@ l.snpy.ir/iouvc"""
     }
 
     @Test
+    fun javaUnicodeEscapesRemainSupportedByRe2Rules() {
+        val result = SmsFilterEngine.testPattern("[\\\\u0600-\\\\u06FF]+", true, "سلام")
+
+        assertTrue(result.isValid)
+        assertTrue(result.isMatch)
+    }
+
+    @Test
     fun predefinedWordBoundaryRulesWorkWithoutLookaround() {
         val honorific = PredefinedRules.getDefaultRules().first { it.id == -9L }
         assertTrue(SmsFilterEngine.testPattern(honorific.pattern, true, "پیام امام").isMatch)
