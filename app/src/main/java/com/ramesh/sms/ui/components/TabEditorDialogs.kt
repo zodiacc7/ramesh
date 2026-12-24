@@ -266,13 +266,10 @@ fun TabEditorDialog(
                     Text(if (sendersExpanded) "−" else "+", color = MaterialTheme.colorScheme.primary)
                 }
                 if (sendersExpanded) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(
-                            text = stringResource(R.string.tab_senders_selected, selectedCount),
-                            style = MaterialTheme.typography.titleSmall,
-                            fontWeight = FontWeight.SemiBold,
-                            modifier = Modifier.weight(1f)
-                        )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.End
+                    ) {
                         if (selectedCount > 0) {
                             TextButton(onClick = { selection.replaceAll(false) }) {
                                 Text(stringResource(R.string.tab_clear))
