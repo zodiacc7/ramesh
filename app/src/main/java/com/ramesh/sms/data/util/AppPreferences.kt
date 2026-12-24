@@ -55,6 +55,12 @@ interface UserPreferences {
     /** Whether the built-in "All" tab is part of the strip. */
     var showAllTab: Boolean
 
+    /** Show the total conversation count in each tab chip. */
+    var showTabConversationCount: Boolean
+
+    /** Show the unread/new conversation count as a separate tab badge. */
+    var showTabNewCount: Boolean
+
 }
 
 class AppPreferences(
@@ -188,6 +194,18 @@ class AppPreferences(
             prefs.edit().putBoolean(KEY_SHOW_ALL_TAB, value).apply()
         }
 
+    override var showTabConversationCount: Boolean
+        get() = prefs.getBoolean(KEY_SHOW_TAB_CONVERSATION_COUNT, true)
+        set(value) {
+            prefs.edit().putBoolean(KEY_SHOW_TAB_CONVERSATION_COUNT, value).apply()
+        }
+
+    override var showTabNewCount: Boolean
+        get() = prefs.getBoolean(KEY_SHOW_TAB_NEW_COUNT, true)
+        set(value) {
+            prefs.edit().putBoolean(KEY_SHOW_TAB_NEW_COUNT, value).apply()
+        }
+
     override var jalaliScope: JalaliScope
         get() = JalaliScope.fromName(prefs.getString(KEY_JALALI_SCOPE, null))
         set(value) {
@@ -216,6 +234,8 @@ class AppPreferences(
         const val KEY_DELIVERY_SOUND = "delivery_sound"
         const val KEY_CONTACT_NAMES_IN_MESSAGES = "contact_names_in_messages"
         const val KEY_SHOW_ALL_TAB = "show_all_tab"
+        const val KEY_SHOW_TAB_CONVERSATION_COUNT = "show_tab_conversation_count"
+        const val KEY_SHOW_TAB_NEW_COUNT = "show_tab_new_count"
         const val KEY_JALALI_SCOPE = "jalali_scope"
     }
 }
