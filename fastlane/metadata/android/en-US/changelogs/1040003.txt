@@ -1,0 +1,3 @@
+- Fixed rapid tab switching while scrolling so each tab keeps an independent list state and fling.
+- Fixed USSD codes in right-to-left messages: codes now display left-to-right and open the dialer in their original order.
+- Added separate controls in Edit Tab for showing total conversation counts and new/unread conversation counts.

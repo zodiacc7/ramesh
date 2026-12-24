@@ -54,7 +54,6 @@ import com.ramesh.sms.R
 import com.ramesh.sms.data.model.ConversationThread
 import com.ramesh.sms.data.model.SenderTab
 import com.ramesh.sms.data.util.threadMatchesTab
-import com.ramesh.sms.data.util.badgeCountForTab
 import com.ramesh.sms.data.util.visibleThreadsForTab
 import com.ramesh.sms.theme.PillShape
 import kotlinx.coroutines.launch
@@ -88,6 +87,10 @@ fun SenderTabRow(
     onTabMenuDismissed: () -> Unit = {},
     /** When false the built-in "All" chip is not part of the strip. */
     showAllTab: Boolean = true,
+    /** Show the total number of conversations in each tab. */
+    showConversationCount: Boolean = true,
+    /** Show unread/new conversations as a separate highlighted count. */
+    showNewConversationCount: Boolean = true,
     onReorderTabs: (List<Long>) -> Unit = {},
     modifier: Modifier = Modifier
 ) {
@@ -163,15 +166,18 @@ fun SenderTabRow(
             // Unread messages *and* spam that arrived silently. Spam is stored read and never
             // notifies, so without the second term a spam-only arrival would leave the badge at
             // zero and the user would never know it happened.
-            val unreadCount = badgeCountForTab(threads, if (isAll) null else tab)
-            val hasUnread = unreadCount > 0
-            val count = if (hasUnread) unreadCount else tabThreads.size
-            val badgeColor = when {
-                hasUnread -> MaterialTheme.colorScheme.error
-                isSelected -> contentColor.copy(alpha = 0.22f)
-                else -> MaterialTheme.colorScheme.surfaceContainerHighest
+            // Count conversations, not individual unread messages: one busy conversation still
+            // contributes exactly one to the "new conversations" badge.
+            val newConversationCount = tabThreads.count {
+                it.normalUnreadCount > 0 || it.unseenSpamCount > 0
             }
-            val badgeTextColor = if (hasUnread) MaterialTheme.colorScheme.onError else contentColor
+            val showUnreadBadge = showNewConversationCount && newConversationCount > 0
+            val showTotalBadge = showConversationCount
+            val totalBadgeColor = if (isSelected) {
+                contentColor.copy(alpha = 0.22f)
+            } else {
+                MaterialTheme.colorScheme.surfaceContainerHighest
+            }
 
             Surface(
                 shape = PillShape,
@@ -311,19 +317,39 @@ fun SenderTabRow(
                         fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium
                     )
 
-                    Spacer(modifier = Modifier.width(6.dp))
-                    Surface(
-                        shape = PillShape,
-                        color = badgeColor
-                    ) {
-                        Text(
-                            text = count.toString(),
-                            style = MaterialTheme.typography.labelSmall,
-                            fontWeight = FontWeight.Bold,
-                            color = badgeTextColor,
-                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 1.dp),
-                            fontSize = 11.sp
-                        )
+                    if (showTotalBadge || showUnreadBadge) {
+                        Spacer(modifier = Modifier.width(6.dp))
+                    }
+                    if (showTotalBadge) {
+                        Surface(
+                            shape = PillShape,
+                            color = totalBadgeColor
+                        ) {
+                            Text(
+                                text = tabThreads.size.toString(),
+                                style = MaterialTheme.typography.labelSmall,
+                                fontWeight = FontWeight.Bold,
+                                color = contentColor,
+                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 1.dp),
+                                fontSize = 11.sp
+                            )
+                        }
+                    }
+                    if (showUnreadBadge) {
+                        if (showTotalBadge) Spacer(modifier = Modifier.width(4.dp))
+                        Surface(
+                            shape = PillShape,
+                            color = MaterialTheme.colorScheme.error
+                        ) {
+                            Text(
+                                text = newConversationCount.toString(),
+                                style = MaterialTheme.typography.labelSmall,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.onError,
+                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 1.dp),
+                                fontSize = 11.sp
+                            )
+                        }
                     }
 
                     if (isSelected) {

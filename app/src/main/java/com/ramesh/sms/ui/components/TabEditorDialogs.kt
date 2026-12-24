@@ -28,6 +28,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
@@ -67,6 +68,10 @@ fun TabEditorDialog(
     initialTab: SenderTab?,
     allThreads: List<ConversationThread>,
     groups: List<RuleGroup>,
+    showConversationCount: Boolean = true,
+    showNewConversationCount: Boolean = true,
+    onShowConversationCountChange: (Boolean) -> Unit = {},
+    onShowNewConversationCountChange: (Boolean) -> Unit = {},
     onDismiss: () -> Unit,
     onSave: (
         name: String,
@@ -311,6 +316,25 @@ fun TabEditorDialog(
                     }
                 }
 
+                Spacer(modifier = Modifier.height(12.dp))
+                HorizontalDivider()
+                Spacer(modifier = Modifier.height(10.dp))
+                Text(
+                    text = stringResource(R.string.tab_counters_title),
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.SemiBold
+                )
+                TabCounterSettingRow(
+                    title = stringResource(R.string.tab_show_conversation_count),
+                    checked = showConversationCount,
+                    onCheckedChange = onShowConversationCountChange
+                )
+                TabCounterSettingRow(
+                    title = stringResource(R.string.tab_show_new_count),
+                    checked = showNewConversationCount,
+                    onCheckedChange = onShowNewConversationCountChange
+                )
+
                 Spacer(modifier = Modifier.height(4.dp))
                 Text(
                     text = stringResource(
@@ -357,6 +381,27 @@ fun TabEditorDialog(
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun TabCounterSettingRow(
+    title: String,
+    checked: Boolean,
+    onCheckedChange: (Boolean) -> Unit
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(vertical = 2.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(
+            text = title,
+            style = MaterialTheme.typography.bodyMedium,
+            modifier = Modifier.weight(1f)
+        )
+        Switch(checked = checked, onCheckedChange = onCheckedChange)
     }
 }
 
