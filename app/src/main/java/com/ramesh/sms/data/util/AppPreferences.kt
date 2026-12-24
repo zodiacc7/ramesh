@@ -60,6 +60,10 @@ interface UserPreferences {
 
     /** Show the unread/new conversation count as a separate tab badge. */
     var showTabNewCount: Boolean
+    fun showTabConversationCount(tabId: Long): Boolean = true
+    fun setShowTabConversationCount(tabId: Long, enabled: Boolean) {}
+    fun showTabNewCount(tabId: Long): Boolean = true
+    fun setShowTabNewCount(tabId: Long, enabled: Boolean) {}
 
 }
 
@@ -205,6 +209,10 @@ class AppPreferences(
         set(value) {
             prefs.edit().putBoolean(KEY_SHOW_TAB_NEW_COUNT, value).apply()
         }
+    override fun showTabConversationCount(tabId: Long): Boolean = prefs.getBoolean("tab_${tabId}_show_total_count", true)
+    override fun setShowTabConversationCount(tabId: Long, enabled: Boolean) { prefs.edit().putBoolean("tab_${tabId}_show_total_count", enabled).apply() }
+    override fun showTabNewCount(tabId: Long): Boolean = prefs.getBoolean("tab_${tabId}_show_new_count", true)
+    override fun setShowTabNewCount(tabId: Long, enabled: Boolean) { prefs.edit().putBoolean("tab_${tabId}_show_new_count", enabled).apply() }
 
     override var jalaliScope: JalaliScope
         get() = JalaliScope.fromName(prefs.getString(KEY_JALALI_SCOPE, null))
