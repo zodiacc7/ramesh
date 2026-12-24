@@ -101,6 +101,8 @@ data class ConversationsUiState(
     val showContactNamesInMessages: Boolean = false,
     /** Whether the built-in "All" tab is part of the strip. */
     val showAllTab: Boolean = true,
+    val showTabConversationCount: Boolean = true,
+    val showTabNewCount: Boolean = true,
     /** Conversations held at the top of the list. Local only - see [pinnedThreadIds]. */
     val pinnedThreadIds: Set<Long> = emptySet(),
     /** Forces StateFlow to publish pin-order changes because Set equality ignores iteration order. */
@@ -157,6 +159,8 @@ class ConversationsViewModel(
             deliverySound = userPreferences.deliverySound,
             showContactNamesInMessages = userPreferences.showContactNamesInMessages,
             showAllTab = userPreferences.showAllTab,
+            showTabConversationCount = userPreferences.showTabConversationCount,
+            showTabNewCount = userPreferences.showTabNewCount,
             useShamsiInLists = showsJalaliDates(
                 userPreferences.jalaliScope,
                 userPreferences.showShamsiDate
@@ -295,6 +299,8 @@ class ConversationsViewModel(
             deliverySound = userPreferences.deliverySound,
             showContactNamesInMessages = userPreferences.showContactNamesInMessages,
             showAllTab = userPreferences.showAllTab,
+            showTabConversationCount = userPreferences.showTabConversationCount,
+            showTabNewCount = userPreferences.showTabNewCount,
             useShamsiInLists = showsJalaliDates(
                 userPreferences.jalaliScope,
                 userPreferences.showShamsiDate
@@ -741,6 +747,16 @@ class ConversationsViewModel(
     fun setContactNamesInMessagesEnabled(enabled: Boolean) {
         userPreferences.showContactNamesInMessages = enabled
         _uiState.value = _uiState.value.copy(showContactNamesInMessages = enabled)
+    }
+
+    fun setShowTabConversationCount(enabled: Boolean) {
+        userPreferences.showTabConversationCount = enabled
+        _uiState.value = _uiState.value.copy(showTabConversationCount = enabled)
+    }
+
+    fun setShowTabNewCount(enabled: Boolean) {
+        userPreferences.showTabNewCount = enabled
+        _uiState.value = _uiState.value.copy(showTabNewCount = enabled)
     }
 
     fun setShowAllTab(enabled: Boolean) {
