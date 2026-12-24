@@ -38,4 +38,7 @@
     <string name="tab_delete_all_again">دوباره بزن تا همهٔ گفتگوهای این تب حذف شود</string>
     <string name="tab_delete_all_toast">%1$d گفتگو حذف می‌شود - تا ۲۰ ثانیه می‌توانی برگردانی</string>
     <string name="tab_hide_all">مخفی‌کردن تب همه</string>
+    <string name="tab_counters_title">شمارنده‌های تب</string>
+    <string name="tab_show_conversation_count">نمایش تعداد کل گفتگوها</string>
+    <string name="tab_show_new_count">نمایش تعداد گفتگوهای جدید و خوانده‌نشده</string>
 </resources>
