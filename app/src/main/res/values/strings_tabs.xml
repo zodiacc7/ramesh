@@ -38,4 +38,7 @@
     <string name="tab_delete_all_again">Tap again to delete every conversation in this tab</string>
     <string name="tab_delete_all_toast">%1$d conversations will be deleted - undo is available for 20 seconds</string>
     <string name="tab_hide_all">Hide the All tab</string>
+    <string name="tab_counters_title">Tab counters</string>
+    <string name="tab_show_conversation_count">Show total conversations</string>
+    <string name="tab_show_new_count">Show new / unread conversations</string>
 </resources>
