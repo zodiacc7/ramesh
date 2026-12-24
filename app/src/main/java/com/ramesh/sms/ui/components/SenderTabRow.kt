@@ -54,7 +54,6 @@ import com.ramesh.sms.R
 import com.ramesh.sms.data.model.ConversationThread
 import com.ramesh.sms.data.model.SenderTab
 import com.ramesh.sms.data.util.threadMatchesTab
-import com.ramesh.sms.data.util.badgeCountForTab
 import com.ramesh.sms.data.util.visibleThreadsForTab
 import com.ramesh.sms.theme.PillShape
 import kotlinx.coroutines.launch
@@ -167,8 +166,12 @@ fun SenderTabRow(
             // Unread messages *and* spam that arrived silently. Spam is stored read and never
             // notifies, so without the second term a spam-only arrival would leave the badge at
             // zero and the user would never know it happened.
-            val unreadCount = badgeCountForTab(threads, if (isAll) null else tab)
-            val showUnreadBadge = showNewConversationCount && unreadCount > 0
+            // Count conversations, not individual unread messages: one busy conversation still
+            // contributes exactly one to the "new conversations" badge.
+            val newConversationCount = tabThreads.count {
+                it.normalUnreadCount > 0 || it.unseenSpamCount > 0
+            }
+            val showUnreadBadge = showNewConversationCount && newConversationCount > 0
             val showTotalBadge = showConversationCount
             val totalBadgeColor = if (isSelected) {
                 contentColor.copy(alpha = 0.22f)
@@ -339,7 +342,7 @@ fun SenderTabRow(
                             color = MaterialTheme.colorScheme.error
                         ) {
                             Text(
-                                text = unreadCount.toString(),
+                                text = newConversationCount.toString(),
                                 style = MaterialTheme.typography.labelSmall,
                                 fontWeight = FontWeight.Bold,
                                 color = MaterialTheme.colorScheme.onError,
