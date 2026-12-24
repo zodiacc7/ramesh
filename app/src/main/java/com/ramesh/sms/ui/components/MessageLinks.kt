@@ -153,7 +153,11 @@ private fun linkedBody(
                 styles = TextLinkStyles(style = linkStyle),
                 linkInteractionListener = LinkInteractionListener { onSpanTap(span) }
             )
+            // USSD syntax is directional data, not prose. Isolate it as LTR so Persian/Arabic
+            // surrounding text cannot visually reverse the code or alter what the user taps.
+            if (span.kind == MessageSpan.Kind.USSD) append("\\u2066")
             withLink(link) { append(body.substring(span.start, span.end)) }
+            if (span.kind == MessageSpan.Kind.USSD) append("\\u2069")
             // The name goes after the number, isolated so a Persian name cannot reorder the digits.
             if (span.kind == MessageSpan.Kind.PHONE) {
                 numberNames[PhoneNumberKeys.canonical(span.value)]?.let { name ->
@@ -189,7 +193,11 @@ private fun dial(context: Context, number: String) {
  * encoded, and leaving them raw made some dialers drop the request instead of opening it.
  */
 private fun dialUssd(context: Context, code: String) {
-    val encoded = code
+    // Drop bidi formatting marks and any visual-only characters before creating the tel URI.
+    // The value comes from the original message span, never from the rendered (RTL) text.
+    val dialCode = code.filter { it in '0'..'9' || it == '*' || it == '#' }
+    if (dialCode.isBlank()) return
+    val encoded = dialCode
         .replace("*", Uri.encode("*"))
         .replace("#", Uri.encode("#"))
     startSafely(context, Intent(Intent.ACTION_DIAL, Uri.parse("tel:$encoded")))
