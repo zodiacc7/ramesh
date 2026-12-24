@@ -310,7 +310,9 @@ fun ConversationsScreen(
     val initialScrollIndex = remember(viewModel, state.selectedTabId) {
         viewModel.inboxScrollIndex(state.selectedTabId)
     }
-    val inboxListState = remember(initialScrollIndex) {
+    // A distinct list state per tab prevents an in-flight fling/drag from the previous tab
+    // from continuing against the newly filtered conversation list.
+    val inboxListState = remember(state.selectedTabId, initialScrollIndex) {
         LazyListState(firstVisibleItemIndex = initialScrollIndex)
     }
     // Pin dragging follows the same adjacent-swap model as the tab strip. The dragged
@@ -435,10 +437,12 @@ fun ConversationsScreen(
         }
     }
 
-    val currentTabId = rememberUpdatedState(state.selectedTabId)
-    DisposableEffect(inboxListState) {
+    DisposableEffect(inboxListState, state.selectedTabId) {
+        // Capture the owner tab for this list state. Reading a mutable "current tab" here could
+        // accidentally save the old tab's scroll position under the newly selected tab.
+        val listTabId = state.selectedTabId
         onDispose {
-            viewModel.rememberInboxScrollIndex(currentTabId.value, inboxListState.firstVisibleItemIndex)
+            viewModel.rememberInboxScrollIndex(listTabId, inboxListState.firstVisibleItemIndex)
         }
     }
     LaunchedEffect(state.selectedTabId) {
@@ -588,6 +592,8 @@ fun ConversationsScreen(
                     onCreateTabClick = { tabEditorId = NEW_TAB_ID },
                     onReorderTabs = { viewModel.reorderTabs(it) },
                     showAllTab = state.showAllTab,
+                    showConversationCount = state.showTabConversationCount,
+                    showNewConversationCount = state.showTabNewCount,
                     // Both flags belong to the "arm then confirm" taps; the pull-down has to hand
                     // them back, or the next tab opened would already show the red wording.
                     onTabMenuDismissed = {
@@ -1157,6 +1163,10 @@ fun ConversationsScreen(
                 initialTab = liveTab,
                 allThreads = state.threads,
                 groups = state.groups,
+                showConversationCount = state.showTabConversationCount,
+                showNewConversationCount = state.showTabNewCount,
+                onShowConversationCountChange = viewModel::setShowTabConversationCount,
+                onShowNewConversationCountChange = viewModel::setShowTabNewCount,
                 onDismiss = { tabEditorId = null },
                 onSave = { name, addresses, filterMask, groupIds, negatedGroupIds ->
                     if (liveTab == null) {
