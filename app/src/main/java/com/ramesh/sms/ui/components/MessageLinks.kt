@@ -155,9 +155,9 @@ private fun linkedBody(
             )
             // USSD syntax is directional data, not prose. Isolate it as LTR so Persian/Arabic
             // surrounding text cannot visually reverse the code or alter what the user taps.
-            if (span.kind == MessageSpan.Kind.USSD) append("\\u2066")
+            if (span.kind == MessageSpan.Kind.USSD) append("\u2066")
             withLink(link) { append(body.substring(span.start, span.end)) }
-            if (span.kind == MessageSpan.Kind.USSD) append("\\u2069")
+            if (span.kind == MessageSpan.Kind.USSD) append("\u2069")
             // The name goes after the number, isolated so a Persian name cannot reorder the digits.
             if (span.kind == MessageSpan.Kind.PHONE) {
                 numberNames[PhoneNumberKeys.canonical(span.value)]?.let { name ->
