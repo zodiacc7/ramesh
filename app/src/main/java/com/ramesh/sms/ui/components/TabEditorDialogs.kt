@@ -70,15 +70,15 @@ fun TabEditorDialog(
     groups: List<RuleGroup>,
     showConversationCount: Boolean = true,
     showNewConversationCount: Boolean = true,
-    onShowConversationCountChange: (Boolean) -> Unit = {},
-    onShowNewConversationCountChange: (Boolean) -> Unit = {},
     onDismiss: () -> Unit,
     onSave: (
         name: String,
         addresses: List<String>,
         filterMask: Int,
         groupIds: List<Long>,
-        negatedGroupIds: List<Long>
+        negatedGroupIds: List<Long>,
+        showConversationCount: Boolean,
+        showNewConversationCount: Boolean
     ) -> Unit
 ) {
     // Keyed on the tab id only, so background refreshes of the inbox never reset what the
@@ -88,6 +88,11 @@ fun TabEditorDialog(
     var name by remember(stableKey) { mutableStateOf(initialTab?.name.orEmpty()) }
     var mask by remember(stableKey) { mutableStateOf(initialTab?.filterMask ?: 0) }
     var searchQuery by remember(stableKey) { mutableStateOf("") }
+    var showTotalCount by remember(stableKey) { mutableStateOf(showConversationCount) }
+    var showNewCount by remember(stableKey) { mutableStateOf(showNewConversationCount) }
+    var showOnlyExpanded by remember(stableKey) { mutableStateOf(false) }
+    var sendersExpanded by remember(stableKey) { mutableStateOf(true) }
+    var countersExpanded by remember(stableKey) { mutableStateOf(false) }
     var selectedGroups by remember(stableKey) {
         mutableStateOf(initialTab?.groups?.map { it.id }?.toSet() ?: emptySet<Long>())
     }
@@ -175,166 +180,164 @@ fun TabEditorDialog(
                 )
 
                 Spacer(modifier = Modifier.height(14.dp))
-                Text(
-                    text = stringResource(R.string.tab_show_only),
-                    style = MaterialTheme.typography.titleSmall,
-                    fontWeight = FontWeight.SemiBold
-                )
-                Spacer(modifier = Modifier.height(6.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    EditorChip(
-                        label = stringResource(R.string.tab_filter_spam),
-                        selected = mask and SenderTab.MASK_SPAM_ONLY != 0,
-                        onClick = {
-                            toggleFilter(SenderTab.MASK_SPAM_ONLY, SenderTab.MASK_NON_SPAM_ONLY)
-                        }
-                    )
-                    EditorChip(
-                        label = stringResource(R.string.tab_filter_not_spam),
-                        selected = mask and SenderTab.MASK_NON_SPAM_ONLY != 0,
-                        onClick = {
-                            toggleFilter(SenderTab.MASK_NON_SPAM_ONLY, SenderTab.MASK_SPAM_ONLY)
-                        }
-                    )
+                Row(modifier = Modifier.fillMaxWidth().clickable { showOnlyExpanded = !showOnlyExpanded }.padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text(text = stringResource(R.string.tab_show_only), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+                    Text(if (showOnlyExpanded) "−" else "+", color = MaterialTheme.colorScheme.primary)
                 }
-                Spacer(modifier = Modifier.height(6.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    EditorChip(
-                        label = stringResource(R.string.tab_filter_contacts),
-                        selected = mask and SenderTab.MASK_CONTACTS_ONLY != 0,
-                        onClick = {
-                            toggleFilter(SenderTab.MASK_CONTACTS_ONLY, SenderTab.MASK_NON_CONTACTS_ONLY)
-                        }
-                    )
-                    EditorChip(
-                        label = stringResource(R.string.tab_filter_unknown),
-                        selected = mask and SenderTab.MASK_NON_CONTACTS_ONLY != 0,
-                        onClick = {
-                            toggleFilter(SenderTab.MASK_NON_CONTACTS_ONLY, SenderTab.MASK_CONTACTS_ONLY)
-                        }
-                    )
-                }
-                // Rule groups from Filter Studio sit in the same row of choices. One tap selects a
-                // group; a second tap turns it red as "Not <group>" (every conversation except the
-                // group's); a third tap clears it.
-                if (groups.isNotEmpty()) {
+                if (showOnlyExpanded) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        EditorChip(
+                            label = stringResource(R.string.tab_filter_spam),
+                            selected = mask and SenderTab.MASK_SPAM_ONLY != 0,
+                            onClick = {
+                                toggleFilter(SenderTab.MASK_SPAM_ONLY, SenderTab.MASK_NON_SPAM_ONLY)
+                            }
+                        )
+                        EditorChip(
+                            label = stringResource(R.string.tab_filter_not_spam),
+                            selected = mask and SenderTab.MASK_NON_SPAM_ONLY != 0,
+                            onClick = {
+                                toggleFilter(SenderTab.MASK_NON_SPAM_ONLY, SenderTab.MASK_SPAM_ONLY)
+                            }
+                        )
+                    }
                     Spacer(modifier = Modifier.height(6.dp))
-                    Row(
-                        modifier = Modifier.horizontalScroll(rememberScrollState()),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        groups.forEach { group ->
-                            val negated = group.id in negatedGroups
-                            GroupEditorChip(
-                                label = if (negated) {
-                                    stringResource(R.string.tab_group_not, group.name)
-                                } else {
-                                    group.name
-                                },
-                                selected = group.id in selectedGroups,
-                                negated = negated,
-                                onClick = {
-                                    when {
-                                        negated -> {
-                                            negatedGroups = negatedGroups - group.id
-                                            selectedGroups = selectedGroups - group.id
-                                        }
-                                        group.id in selectedGroups -> {
-                                            negatedGroups = negatedGroups + group.id
-                                        }
-                                        else -> {
-                                            selectedGroups = selectedGroups + group.id
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        EditorChip(
+                            label = stringResource(R.string.tab_filter_contacts),
+                            selected = mask and SenderTab.MASK_CONTACTS_ONLY != 0,
+                            onClick = {
+                                toggleFilter(SenderTab.MASK_CONTACTS_ONLY, SenderTab.MASK_NON_CONTACTS_ONLY)
+                            }
+                        )
+                        EditorChip(
+                            label = stringResource(R.string.tab_filter_unknown),
+                            selected = mask and SenderTab.MASK_NON_CONTACTS_ONLY != 0,
+                            onClick = {
+                                toggleFilter(SenderTab.MASK_NON_CONTACTS_ONLY, SenderTab.MASK_CONTACTS_ONLY)
+                            }
+                        )
+                    }
+                    // Rule groups from Filter Studio sit in the same row of choices. One tap selects a
+                    // group; a second tap turns it red as "Not <group>" (every conversation except the
+                    // group's); a third tap clears it.
+                    if (groups.isNotEmpty()) {
+                        Spacer(modifier = Modifier.height(6.dp))
+                        Row(
+                            modifier = Modifier.horizontalScroll(rememberScrollState()),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            groups.forEach { group ->
+                                val negated = group.id in negatedGroups
+                                GroupEditorChip(
+                                    label = if (negated) {
+                                        stringResource(R.string.tab_group_not, group.name)
+                                    } else {
+                                        group.name
+                                    },
+                                    selected = group.id in selectedGroups,
+                                    negated = negated,
+                                    onClick = {
+                                        when {
+                                            negated -> {
+                                                negatedGroups = negatedGroups - group.id
+                                                selectedGroups = selectedGroups - group.id
+                                            }
+                                            group.id in selectedGroups -> {
+                                                negatedGroups = negatedGroups + group.id
+                                            }
+                                            else -> {
+                                                selectedGroups = selectedGroups + group.id
+                                            }
                                         }
                                     }
-                                }
-                            )
+                                )
+                            }
                         }
                     }
+
+                    Spacer(modifier = Modifier.height(14.dp))
+                    HorizontalDivider()
+                    Spacer(modifier = Modifier.height(10.dp))
+
                 }
+                Row(modifier = Modifier.fillMaxWidth().clickable { sendersExpanded = !sendersExpanded }.padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text(text = stringResource(R.string.tab_senders_selected, selectedCount), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+                    Text(if (sendersExpanded) "−" else "+", color = MaterialTheme.colorScheme.primary)
+                }
+                if (sendersExpanded) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(
+                            text = stringResource(R.string.tab_senders_selected, selectedCount),
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.SemiBold,
+                            modifier = Modifier.weight(1f)
+                        )
+                        if (selectedCount > 0) {
+                            TextButton(onClick = { selection.replaceAll(false) }) {
+                                Text(stringResource(R.string.tab_clear))
+                            }
+                        }
+                    }
 
-                Spacer(modifier = Modifier.height(14.dp))
-                HorizontalDivider()
-                Spacer(modifier = Modifier.height(10.dp))
-
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(
-                        text = stringResource(R.string.tab_senders_selected, selectedCount),
-                        style = MaterialTheme.typography.titleSmall,
-                        fontWeight = FontWeight.SemiBold,
-                        modifier = Modifier.weight(1f)
+                    SearchField(
+                        query = searchQuery,
+                        onQueryChange = { searchQuery = it },
+                        hint = stringResource(R.string.tab_search_senders),
+                        modifier = Modifier.fillMaxWidth()
                     )
-                    if (selectedCount > 0) {
-                        TextButton(onClick = { selection.replaceAll(false) }) {
-                            Text(stringResource(R.string.tab_clear))
+
+                    Spacer(modifier = Modifier.height(8.dp))
+
+                    if (visibleSenders.isEmpty()) {
+                        Text(
+                            text = stringResource(R.string.tab_no_senders),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.outline,
+                            modifier = Modifier.padding(vertical = 16.dp)
+                        )
+                    } else {
+                        LazyColumn(modifier = Modifier.heightIn(max = 280.dp)) {
+                            items(visibleSenders, key = { it.threadId }) { sender ->
+                                val canonical = PhoneNumberKeys.canonical(sender.address)
+                                val checked = selection[canonical] == true
+                                ListItem(
+                                    headlineContent = {
+                                        Text(
+                                            text = sender.contactName ?: sender.address,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                    },
+                                    supportingContent = if (sender.contactName != null) {
+                                        { Text(sender.address, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+                                    } else null,
+                                    leadingContent = {
+                                        Checkbox(checked = checked, onCheckedChange = null)
+                                    },
+                                    colors = ListItemDefaults.colors(
+                                        containerColor = Color.Transparent
+                                    ),
+                                    modifier = Modifier.clickable {
+                                        selection[canonical] = !(selection[canonical] ?: false)
+                                    }
+                                )
+                            }
                         }
                     }
+
+                    Spacer(modifier = Modifier.height(12.dp))
+                    HorizontalDivider()
+                    Spacer(modifier = Modifier.height(10.dp))
                 }
-
-                SearchField(
-                    query = searchQuery,
-                    onQueryChange = { searchQuery = it },
-                    hint = stringResource(R.string.tab_search_senders),
-                    modifier = Modifier.fillMaxWidth()
-                )
-
-                Spacer(modifier = Modifier.height(8.dp))
-
-                if (visibleSenders.isEmpty()) {
-                    Text(
-                        text = stringResource(R.string.tab_no_senders),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.outline,
-                        modifier = Modifier.padding(vertical = 16.dp)
-                    )
-                } else {
-                    LazyColumn(modifier = Modifier.heightIn(max = 280.dp)) {
-                        items(visibleSenders, key = { it.threadId }) { sender ->
-                            val canonical = PhoneNumberKeys.canonical(sender.address)
-                            val checked = selection[canonical] == true
-                            ListItem(
-                                headlineContent = {
-                                    Text(
-                                        text = sender.contactName ?: sender.address,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis
-                                    )
-                                },
-                                supportingContent = if (sender.contactName != null) {
-                                    { Text(sender.address, maxLines = 1, overflow = TextOverflow.Ellipsis) }
-                                } else null,
-                                leadingContent = {
-                                    Checkbox(checked = checked, onCheckedChange = null)
-                                },
-                                colors = ListItemDefaults.colors(
-                                    containerColor = Color.Transparent
-                                ),
-                                modifier = Modifier.clickable {
-                                    selection[canonical] = !(selection[canonical] ?: false)
-                                }
-                            )
-                        }
-                    }
+                Row(modifier = Modifier.fillMaxWidth().clickable { countersExpanded = !countersExpanded }.padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text(text = stringResource(R.string.tab_counters_title), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+                    Text(if (countersExpanded) "−" else "+", color = MaterialTheme.colorScheme.primary)
                 }
-
-                Spacer(modifier = Modifier.height(12.dp))
-                HorizontalDivider()
-                Spacer(modifier = Modifier.height(10.dp))
-                Text(
-                    text = stringResource(R.string.tab_counters_title),
-                    style = MaterialTheme.typography.titleSmall,
-                    fontWeight = FontWeight.SemiBold
-                )
-                TabCounterSettingRow(
-                    title = stringResource(R.string.tab_show_conversation_count),
-                    checked = showConversationCount,
-                    onCheckedChange = onShowConversationCountChange
-                )
-                TabCounterSettingRow(
-                    title = stringResource(R.string.tab_show_new_count),
-                    checked = showNewConversationCount,
-                    onCheckedChange = onShowNewConversationCountChange
-                )
-
+                if (countersExpanded) {
+                    TabCounterSettingRow(title = stringResource(R.string.tab_show_conversation_count), checked = showTotalCount, onCheckedChange = { showTotalCount = it })
+                    TabCounterSettingRow(title = stringResource(R.string.tab_show_new_count), checked = showNewCount, onCheckedChange = { showNewCount = it })
+                }
                 Spacer(modifier = Modifier.height(4.dp))
                 Text(
                     text = stringResource(
@@ -371,7 +374,9 @@ fun TabEditorDialog(
                                 addresses,
                                 mask,
                                 selectedGroups.toList(),
-                                negatedGroups.filter { it in selectedGroups }
+                                negatedGroups.filter { it in selectedGroups },
+                                showTotalCount,
+                                showNewCount
                             )
                         },
                         enabled = canSave
