@@ -594,6 +594,7 @@ fun ConversationsScreen(
                     showAllTab = state.showAllTab,
                     showConversationCount = state.showTabConversationCount,
                     showNewConversationCount = state.showTabNewCount,
+                    tabCounterVisibility = state.tabCounterVisibility,
                     // Both flags belong to the "arm then confirm" taps; the pull-down has to hand
                     // them back, or the next tab opened would already show the red wording.
                     onTabMenuDismissed = {
@@ -1163,14 +1164,12 @@ fun ConversationsScreen(
                 initialTab = liveTab,
                 allThreads = state.threads,
                 groups = state.groups,
-                showConversationCount = state.showTabConversationCount,
-                showNewConversationCount = state.showTabNewCount,
-                onShowConversationCountChange = viewModel::setShowTabConversationCount,
-                onShowNewConversationCountChange = viewModel::setShowTabNewCount,
+                showConversationCount = liveTab?.let { state.tabCounterVisibility[it.id]?.showTotal } ?: true,
+                showNewConversationCount = liveTab?.let { state.tabCounterVisibility[it.id]?.showNew } ?: true,
                 onDismiss = { tabEditorId = null },
-                onSave = { name, addresses, filterMask, groupIds, negatedGroupIds ->
+                onSave = { name, addresses, filterMask, groupIds, negatedGroupIds, showTotalCount, showNewCount ->
                     if (liveTab == null) {
-                        viewModel.createTab(name, addresses, filterMask, groupIds, negatedGroupIds) {
+                        viewModel.createTab(name, addresses, filterMask, groupIds, negatedGroupIds, showTotalCount, showNewCount) {
                             Toast.makeText(
                                 context,
                                 context.getString(R.string.inbox_tab_created, name),
@@ -1178,7 +1177,7 @@ fun ConversationsScreen(
                             ).show()
                         }
                     } else {
-                        viewModel.saveTab(liveTab.id, name, addresses, filterMask, groupIds, negatedGroupIds)
+                        viewModel.saveTab(liveTab.id, name, addresses, filterMask, groupIds, negatedGroupIds, showTotalCount, showNewCount)
                         Toast.makeText(
                             context,
                             context.getString(R.string.inbox_tab_saved, name),

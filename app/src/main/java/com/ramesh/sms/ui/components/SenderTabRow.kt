@@ -91,6 +91,7 @@ fun SenderTabRow(
     showConversationCount: Boolean = true,
     /** Show unread/new conversations as a separate highlighted count. */
     showNewConversationCount: Boolean = true,
+    tabCounterVisibility: Map<Long, com.ramesh.sms.ui.viewmodel.TabCounterVisibility> = emptyMap(),
     onReorderTabs: (List<Long>) -> Unit = {},
     modifier: Modifier = Modifier
 ) {
@@ -171,8 +172,9 @@ fun SenderTabRow(
             val newConversationCount = tabThreads.count {
                 it.normalUnreadCount > 0 || it.unseenSpamCount > 0
             }
-            val showUnreadBadge = showNewConversationCount && newConversationCount > 0
-            val showTotalBadge = showConversationCount
+            val tabCounters = tabCounterVisibility[tab.id]
+            val showUnreadBadge = (if (isAll) showNewConversationCount else tabCounters?.showNew ?: true) && newConversationCount > 0
+            val showTotalBadge = if (isAll) showConversationCount else tabCounters?.showTotal ?: true
             val totalBadgeColor = if (isSelected) {
                 contentColor.copy(alpha = 0.22f)
             } else {
