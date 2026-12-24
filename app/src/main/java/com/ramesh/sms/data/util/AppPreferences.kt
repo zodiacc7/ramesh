@@ -209,9 +209,9 @@ class AppPreferences(
         set(value) {
             prefs.edit().putBoolean(KEY_SHOW_TAB_NEW_COUNT, value).apply()
         }
-    override fun showTabConversationCount(tabId: Long): Boolean = prefs.getBoolean("tab_${tabId}_show_total_count", true)
+    override fun showTabConversationCount(tabId: Long): Boolean = prefs.getBoolean("tab_${tabId}_show_total_count", showTabConversationCount)
     override fun setShowTabConversationCount(tabId: Long, enabled: Boolean) { prefs.edit().putBoolean("tab_${tabId}_show_total_count", enabled).apply() }
-    override fun showTabNewCount(tabId: Long): Boolean = prefs.getBoolean("tab_${tabId}_show_new_count", true)
+    override fun showTabNewCount(tabId: Long): Boolean = prefs.getBoolean("tab_${tabId}_show_new_count", showTabNewCount)
     override fun setShowTabNewCount(tabId: Long, enabled: Boolean) { prefs.edit().putBoolean("tab_${tabId}_show_new_count", enabled).apply() }
 
     override var jalaliScope: JalaliScope
