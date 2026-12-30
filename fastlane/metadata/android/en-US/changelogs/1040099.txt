@@ -1,0 +1,23 @@
+Ramesh 1.4.0 — Final release
+
+### Safety and reliability
+- Replaced Java's backtracking regex engine with RE2/J to prevent catastrophic backtracking while evaluating incoming SMS.
+- Added bounded regex compilation caching and input limits in the regex playground.
+- Converted built-in Persian word-boundary rules to RE2-compatible expressions and migrated unchanged saved defaults.
+- Database migrations now fail visibly and abort on unexpected errors instead of silently continuing with a partially upgraded schema.
+- Failed Telephony SMS deletion now preserves thread records and spam metadata rather than continuing a partial cleanup.
+- SMS send tracking is always released after acknowledgement, timeout, or coroutine cancellation.
+- Extracted merged-conversation aggregation into a testable component and prevented conversations with empty sender addresses from being merged together.
+- User-defined regex rules now use RE2 syntax; lookarounds and backreferences are not supported. Java-style Unicode escapes are translated automatically.
+
+### Conversations and messaging
+- Added automatic drafts for unsent messages in each conversation. Drafts are restored when reopening a conversation and shown in the inbox; they are removed when cleared or sent successfully.
+- Fixed rapid tab switching while scrolling so each tab keeps an independent list state and fling.
+- Fixed USSD codes in right-to-left messages so they display and open in the dialer in their original order.
+- Improved contact-name matching for phone numbers written with international +98 and 0098 prefixes.
+- Added separate controls for total and new conversation counts, configured independently for each tab.
+- When both counters are enabled, the new-conversation count takes priority; the total count is shown when there are no new conversations.
+
+### Tab editor
+- Made Show only, Senders, and Tab counters collapsible sections.
+- All collapsible sections are closed by default.
