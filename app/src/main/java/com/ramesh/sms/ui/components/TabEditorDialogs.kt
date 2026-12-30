@@ -91,7 +91,7 @@ fun TabEditorDialog(
     var showTotalCount by remember(stableKey) { mutableStateOf(showConversationCount) }
     var showNewCount by remember(stableKey) { mutableStateOf(showNewConversationCount) }
     var showOnlyExpanded by remember(stableKey) { mutableStateOf(false) }
-    var sendersExpanded by remember(stableKey) { mutableStateOf(true) }
+    var sendersExpanded by remember(stableKey) { mutableStateOf(false) }
     var countersExpanded by remember(stableKey) { mutableStateOf(false) }
     var selectedGroups by remember(stableKey) {
         mutableStateOf(initialTab?.groups?.map { it.id }?.toSet() ?: emptySet<Long>())
