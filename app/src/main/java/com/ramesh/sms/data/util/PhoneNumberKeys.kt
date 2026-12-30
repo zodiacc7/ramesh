@@ -36,6 +36,12 @@ object PhoneNumberKeys {
 
     fun digitsOnly(number: String): String = toLatinDigits(number).filter { it.isDigit() }
 
+    /** Contacts and SMS bodies may use either +98… or the international 0098… prefix. */
+    private fun normalizedDigits(number: String): String {
+        val digits = digitsOnly(number)
+        return if (digits.startsWith("00") && digits.length > 2) digits.substring(2) else digits
+    }
+
     /** ISO 3166 alpha-2 -> country dialling code. Only the countries we actually need. */
     private val CALLING_CODE_BY_ISO: Map<String, String> = mapOf(
         "ir" to "98", "tr" to "90", "de" to "49", "fr" to "33", "gb" to "44", "nl" to "31",
@@ -72,7 +78,7 @@ object PhoneNumberKeys {
             .replace("-", "")
             .replace("(", "")
             .replace(")", "")
-        val digits = digitsOnly(cleaned)
+        val digits = normalizedDigits(cleaned)
         if (digits.isEmpty()) return cleaned
 
         val national = when {
@@ -87,7 +93,7 @@ object PhoneNumberKeys {
     }
 
     fun keys(number: String): Set<String> {
-        val digits = digitsOnly(number)
+        val digits = normalizedDigits(number)
         if (digits.isEmpty()) return emptySet()
 
         val keys = mutableSetOf(digits)
