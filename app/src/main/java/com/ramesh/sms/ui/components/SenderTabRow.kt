@@ -173,8 +173,11 @@ fun SenderTabRow(
                 it.normalUnreadCount > 0 || it.unseenSpamCount > 0
             }
             val tabCounters = tabCounterVisibility[tab.id]
-            val showUnreadBadge = (if (isAll) showNewConversationCount else tabCounters?.showNew ?: true) && newConversationCount > 0
-            val showTotalBadge = if (isAll) showConversationCount else tabCounters?.showTotal ?: true
+            val newCountEnabled = if (isAll) showNewConversationCount else tabCounters?.showNew ?: true
+            val totalCountEnabled = if (isAll) showConversationCount else tabCounters?.showTotal ?: true
+            // Show one badge only: unread/new count takes priority; total is the fallback.
+            val showUnreadBadge = newCountEnabled && newConversationCount > 0
+            val showTotalBadge = totalCountEnabled && !showUnreadBadge
             val totalBadgeColor = if (isSelected) {
                 contentColor.copy(alpha = 0.22f)
             } else {
