@@ -4,7 +4,7 @@
 
 [English](#english) · [فارسی](#farsi)
 
-[![Version](https://img.shields.io/badge/version-1.4.0_(1040099)-blue.svg)](https://github.com/zodiacc7/ramesh/releases/tag/1.3.0)
+[![Version](https://img.shields.io/badge/version-1.4.0_(1040099)-blue.svg)](https://github.com/zodiacc7/ramesh/releases/tag/1.4.0)
 [![License: GPL-3.0](https://img.shields.io/badge/license-GPL--3.0-blue.svg)](LICENSE)
 [![Android 8.0+](https://img.shields.io/badge/Android-8.0%2B-3ddc84.svg)](https://developer.android.com/about/versions/oreo)
 
