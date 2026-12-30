@@ -1,0 +1,3 @@
+### Improvements
+- Tab counter visibility is now configured and saved independently for each tab.
+- The Edit Tab dialog now has collapsible Show only, Senders, and Tab counters sections.

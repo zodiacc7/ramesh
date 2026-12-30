@@ -199,7 +199,7 @@ fun ChatScreen(
     }
 
     var inputText by remember(nav.threadId, nav.address) {
-        mutableStateOf(nav.initialBody.orEmpty())
+        mutableStateOf(nav.initialBody ?: viewModel.getDraft())
     }
     var showSettingsSheet by remember { mutableStateOf(false) }
     var showContactProfileDialog by remember { mutableStateOf(false) }
@@ -403,17 +403,21 @@ fun ChatScreen(
             viewModel.sendMessage(text) { result ->
                 if (!result.sent) {
                     inputText = text
+                    viewModel.saveDraft(text)
                     Toast.makeText(
                         context,
                         "Couldn't send message. Check signal and default SMS app.",
                         Toast.LENGTH_SHORT
                     ).show()
-                } else if (!result.storedInProvider) {
-                    Toast.makeText(
-                        context,
-                        "Ramesh must be the default SMS app for sent messages to appear",
-                        Toast.LENGTH_LONG
-                    ).show()
+                } else {
+                    viewModel.clearDraft()
+                    if (!result.storedInProvider) {
+                        Toast.makeText(
+                            context,
+                            "Ramesh must be the default SMS app for sent messages to appear",
+                            Toast.LENGTH_LONG
+                        ).show()
+                    }
                 }
             }
         }
@@ -630,7 +634,7 @@ fun ChatScreen(
                         }
                         OutlinedTextField(
                             value = shownInput,
-                            onValueChange = { inputText = it },
+                            onValueChange = { inputText = it; viewModel.saveDraft(it) },
                             readOnly = isHeldForSend,
                             placeholder = {
                                 Text(

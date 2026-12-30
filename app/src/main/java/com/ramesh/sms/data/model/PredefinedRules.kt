@@ -145,7 +145,7 @@ object PredefinedRules {
             FilterRule(
                 id = -9,
                 name = "Religious Honorific Promo (امام / حاج)",
-                pattern = "(?<![\\u0600-\\u06FF])(امام|حاجی?)(?![\\u0600-\\u06FF])",
+                pattern = "(^|[^\\u0600-\\u06FF])(امام|حاجی?)([^\\u0600-\\u06FF]|$)",
                 isRegex = true,
                 action = FilterAction.SPAM,
                 listType = RuleListType.BLOCKLIST,
@@ -337,7 +337,7 @@ object PredefinedRules {
             FilterRule(
                 id = -25,
                 name = "Vanity Number Promo (رُند)",
-                pattern = "(?<![\\u0600-\\u06FF])ر\\s*ن\\s*د(?![\\u0600-\\u06FF])",
+                pattern = "(^|[^\\u0600-\\u06FF])ر\\s*ن\\s*د([^\\u0600-\\u06FF]|$)",
                 isRegex = true,
                 action = FilterAction.SPAM,
                 listType = RuleListType.BLOCKLIST,

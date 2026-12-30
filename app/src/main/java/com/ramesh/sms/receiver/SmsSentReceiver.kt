@@ -10,6 +10,7 @@ import com.ramesh.sms.data.util.PhoneNumberKeys
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicInteger
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.withTimeoutOrNull
 
 private const val TAG = "SmsSentReceiver"
 
@@ -124,7 +125,25 @@ object SmsSendTracker {
         }
     }
 
-    /** Abandon tracking (e.g. the radio call threw before intents were fired). */
+    /**
+     * Wait for the radio acknowledgement and always release the token. A timeout or caller
+     * cancellation must not leave an unreachable state in this process-wide tracker.
+     */
+    suspend fun await(
+        token: Long,
+        deferred: CompletableDeferred<Boolean>,
+        timeoutMillis: Long
+    ): Boolean {
+        return try {
+            withTimeoutOrNull(timeoutMillis) { deferred.await() } == true
+        } finally {
+            cancel(token)
+        }
+    }
+
+    internal fun trackedCountForTests(): Int = states.size
+
+    /** Abandon tracking (e.g. the radio call threw or the acknowledgement timed out). */
     fun cancel(token: Long) {
         states.remove(token)?.deferred?.complete(false)
     }

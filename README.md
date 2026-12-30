@@ -4,7 +4,7 @@
 
 [English](#english) · [فارسی](#farsi)
 
-[![Version](https://img.shields.io/badge/version-1.3.0_(1030099)-blue.svg)](https://github.com/zodiacc7/ramesh/releases/tag/1.3.0)
+[![Version](https://img.shields.io/badge/version-1.4.0_(1040099)-blue.svg)](https://github.com/zodiacc7/ramesh/releases/tag/1.4.0)
 [![License: GPL-3.0](https://img.shields.io/badge/license-GPL--3.0-blue.svg)](LICENSE)
 [![Android 8.0+](https://img.shields.io/badge/Android-8.0%2B-3ddc84.svg)](https://developer.android.com/about/versions/oreo)
 
@@ -28,24 +28,26 @@ noise with rules you control, and an allowlist makes sure OTPs and bank messages
 > Ramesh is an independent, free (GPL-3.0) open-source app with the package id `com.ramesh.sms`.
 > It is distributed through GitHub Releases, not Google Play.
 
-### What's new in 1.3.0
+### What's new in 1.4.0
 
-- Rule groups for filter tabs, with allow and deny word lists.
-- Contact options: Auto detect, White list, Silent or Spam.
-- Pinned chats you can reorder by long-pressing and dragging.
-- One conversation per phone number, even when it is stored as `09…` and `98…`.
-- A send delay that fills the composer from left to right, with cancel.
-- A reorganised Settings screen with seven sections and a search box.
+- Safer and more predictable filtering: the regex engine now uses RE2/J, with bounded pattern caching and input limits. User regex rules use RE2 syntax (lookarounds and backreferences are not supported).
+- More reliable data handling: database upgrades stop on unexpected migration errors, failed SMS deletion preserves conversation metadata, and send tracking is cleaned up after acknowledgement, timeout or cancellation.
+- More robust conversations: merged threads are handled by a testable component, and unrelated threads with empty sender addresses are kept separate.
+- Automatic per-conversation drafts: unsent text is restored when you return to a chat and shown in the inbox until it is sent or cleared.
+- Better tab behaviour: each tab keeps its own scroll state, and tab counters can be configured independently.
+- Clearer tab badges: when new conversations exist, only their count is shown; otherwise the total count is shown.
+- Fixed USSD code direction in RTL messages and improved contact-name matching for Iranian numbers with `+98`, `0098` and local formats.
+- The Edit Tab sections (Show only, Senders and Tab counters) are collapsible and closed by default.
 
 Full notes: [releases](https://github.com/zodiacc7/ramesh/releases) ·
-[changelog](fastlane/metadata/android/en-US/changelogs/1030099.txt)
+[changelog](fastlane/metadata/android/en-US/changelogs/1040099.txt)
 
 ### Features
 
 **Filtering**
 - Allowlist first: login codes, bank OTPs and service notices are delivered even when they look like spam.
 - 34 built-in Iranian presets for spam, ads, phishing and scams. Edit, disable or delete any of them.
-- Filter Studio: regex or plain-text rules, a test playground, and JSON export and import.
+- Filter Studio: regex or plain-text rules, a test playground, and JSON export and import. User-defined regex uses RE2 syntax for predictable execution.
 - Rule groups: words with allow and deny lists, scoped to number, contact name or message text.
 - Decisions: every number you marked as spam, silent or whitelisted, with one tap to undo.
 - Sender controls: per conversation, mute or block a sender, set its default action and preferred SIM.
@@ -57,9 +59,11 @@ Full notes: [releases](https://github.com/zodiacc7/ramesh/releases) ·
 - One conversation per number, with messages, delete and mark-as-read covering every thread of that number.
 - SIM badge on every message, a SIM filter in the inbox, and a per-message SIM choice.
 - Search across the inbox with a single search field.
+- Per-conversation drafts that survive leaving the chat and appear in the inbox preview.
 
 **Sending and messages**
 - Send delay of up to 9 seconds, set with a slider; the composer fills while the message is held, and the send button becomes cancel.
+- Draft text is saved automatically until you send it or clear it.
 - Delivery reports per message, reactions, and a one-tap action strip on every message: copy, share, forward, delete, info.
 - Verification codes appear as a one-tap copy chip; long numeric codes are recognised too.
 - Links, phone numbers and dates in a message open the browser, dialer or calendar.
@@ -168,24 +172,26 @@ Issues and pull requests are welcome at <https://github.com/zodiacc7/ramesh>.
 > رامش برنامه‌ای مستقل، آزاد و با پروانهٔ GPL-3.0 است و شناسهٔ بسته‌اش `com.ramesh.sms` است.
 > از طریق صفحهٔ ریلیزهای گیت‌هاب منتشر می‌شود، نه گوگل‌پلی.
 
-### تازه‌های نسخهٔ ۱.۳.۰
+### تازه‌های نسخهٔ ۱.۴.۰
 
-- گروه‌های قانون برای تب‌های فیلتر، با فهرست واژه‌های مجاز و ممنوع.
-- گزینه‌های مخاطب: تشخیص خودکار، فهرست سفید، بی‌صدا یا اسپم.
-- گفتگوهای پین‌شده که با نگه‌داشتن و کشیدن جابه‌جا می‌شوند.
-- یک گفتگو برای هر شماره، حتی وقتی به شکل `۰۹…` و `۹۸…` ذخیره شده باشد.
-- تأخیر ارسال که کادر پیام را از چپ به راست پر می‌کند و با لغو همراه است.
-- صفحهٔ تنظیمات در هفت بخش با کادر جستجو.
+- فیلتر امن‌تر و قابل‌پیش‌بینی‌تر: موتور Regex به RE2/J تغییر کرده و کش الگوها و اندازه ورودی‌ها محدود شده است. قوانین Regex کاربر از نحو RE2 استفاده می‌کنند و lookaround و backreference پشتیبانی نمی‌شوند.
+- پایداری بیشتر داده‌ها: مهاجرت پایگاه داده در صورت خطای غیرمنتظره متوقف می‌شود، در شکست حذف پیامک اطلاعات گفتگو حفظ می‌شود و وضعیت رهگیری ارسال پس از تأیید، پایان مهلت یا لغو پاک‌سازی می‌شود.
+- مدیریت مطمئن‌تر گفتگوها: ادغام گفتگوها به مؤلفه‌ای قابل‌آزمایش منتقل شده و گفتگوهای دارای نشانی فرستنده خالی با هم ادغام نمی‌شوند.
+- پیش‌نویس خودکار برای هر گفتگو: متن ارسال‌نشده با بازگشت به گفتگو بازیابی و تا زمان ارسال یا پاک‌کردن در پیش‌نمایش صفحه اصلی نمایش داده می‌شود.
+- رفتار بهتر تب‌ها: هر تب وضعیت اسکرول مستقل دارد و شمارنده‌های آن جداگانه تنظیم می‌شوند.
+- نمایش هوشمند شمارنده‌ها: اگر گفتگوی جدید وجود داشته باشد فقط تعداد جدید نمایش داده می‌شود؛ در غیر این صورت تعداد کل نمایش داده خواهد شد.
+- اصلاح جهت نمایش کدهای USSD در پیام‌های راست‌به‌چپ و بهبود تطبیق نام مخاطب برای شماره‌های `+98`، `0098` و قالب محلی.
+- بخش‌های Show only، Senders و Tab counters در Edit Tab جمع‌شونده هستند و به‌صورت پیش‌فرض بسته‌اند.
 
 یادداشت کامل: [ریلیزها](https://github.com/zodiacc7/ramesh/releases) ·
-[تغییرات](fastlane/metadata/android/fa-IR/changelogs/1030099.txt)
+[تغییرات](fastlane/metadata/android/fa-IR/changelogs/1040099.txt)
 
 ### ویژگی‌ها
 
 **فیلتر**
 - لیست سفید اول: کدهای ورود، کدهای یک‌بارمصرف بانکی و اطلاعیه‌های سرویس، حتی اگر شبیه اسپم باشند، می‌رسند.
 - ۳۴ قانون آمادهٔ ایرانی برای اسپم، تبلیغ، فیشینگ و کلاهبرداری. هر کدام را می‌توانید ویرایش، غیرفعال یا حذف کنید.
-- Filter Studio: قانون regex یا متنی، محیط آزمایش، و خروجی و ورودی JSON.
+- Filter Studio: قانون regex یا متنی، محیط آزمایش، و خروجی و ورودی JSON. قوانین Regex کاربر با نحو RE2 اجرا می‌شوند.
 - گروه‌های قانون: واژه‌هایی با فهرست مجاز و ممنوع، محدود به شماره، نام مخاطب یا متن پیام.
 - تصمیم‌ها: همهٔ شماره‌هایی که اسپم، بی‌صدا یا فهرست سفید کرده‌اید، با یک لمس برای برگشت.
 - کنترل فرستنده: در هر گفتگو می‌توانید فرستنده را بی‌صدا یا مسدود کنید و رفتار پیش‌فرض و سیم‌کارت ترجیحی‌اش را تعیین کنید.
@@ -194,11 +200,13 @@ Issues and pull requests are welcome at <https://github.com/zodiacc7/ramesh>.
 **صندوق ورودی و گفتگو**
 - تب‌های سفارشی. هر تب می‌تواند فقط اسپم، فقط غیر اسپم، فقط مخاطبین یا فقط غیرمخاطبین را نشان دهد.
 - گفتگوهای پین‌شده که با نگه‌داشتن و کشیدن مرتب می‌شوند.
+- پیش‌نویس هر گفتگو خودکار ذخیره می‌شود، با بازگشت به گفتگو بازیابی می‌شود و در پیش‌نمایش صندوق ورودی دیده می‌شود.
 - یک گفتگو برای هر شماره؛ پیام‌ها، حذف و «خوانده شد» همهٔ رشته‌های آن شماره را در بر می‌گیرند.
 - نشانگر سیم‌کارت روی هر پیام، فیلتر سیم‌کارت در صندوق ورودی، و انتخاب سیم برای هر پیام.
 
 **ارسال و پیام**
 - تأخیر ارسال تا ۹ ثانیه با نوار لغزنده؛ در این مدت کادر پیام پر می‌شود و دکمهٔ ارسال به لغو تبدیل می‌شود.
+- متن پیش‌نویس تا زمان ارسال یا پاک‌کردن به‌صورت خودکار نگه‌داری می‌شود.
 - گزارش تحویل برای هر پیام، واکنش، و نوار عملیات تک‌لمسی روی هر پیام: کپی، اشتراک‌گذاری، بازفرست، حذف و اطلاعات.
 - کدهای تأیید به‌صورت یک دکمهٔ کپی نمایش داده می‌شوند؛ کدهای عددی بلند هم شناخته می‌شوند.
 - پیوندها، شماره‌ها و تاریخ‌های داخل پیام، مرورگر، برنامهٔ تماس یا تقویم را باز می‌کنند.

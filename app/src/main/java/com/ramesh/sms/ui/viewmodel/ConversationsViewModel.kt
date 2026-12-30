@@ -26,6 +26,7 @@ import com.ramesh.sms.data.model.SenderTab
 import com.ramesh.sms.data.model.SimInfo
 import com.ramesh.sms.data.repository.SmsRepository
 import com.ramesh.sms.data.util.AppLanguage
+import com.ramesh.sms.data.util.ConversationDraftStore
 import com.ramesh.sms.data.util.AppPreferences
 import com.ramesh.sms.data.util.JalaliScope
 import com.ramesh.sms.data.util.showsJalaliDates
@@ -43,6 +44,8 @@ import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.withLock
 
+data class TabCounterVisibility(val showTotal: Boolean = true, val showNew: Boolean = true)
+
 data class ConversationsUiState(
     val isLoading: Boolean = true,
     val isSearching: Boolean = false,
@@ -54,6 +57,7 @@ data class ConversationsUiState(
     val hasSmsPermission: Boolean = true,
     val error: String? = null,
     val tabs: List<SenderTab> = emptyList(),
+    val tabCounterVisibility: Map<Long, TabCounterVisibility> = emptyMap(),
     /** Rule groups the tab editor offers as filters. */
     val groups: List<RuleGroup> = emptyList(),
     val selectedTabId: Long? = null,
@@ -100,6 +104,8 @@ data class ConversationsUiState(
     val showContactNamesInMessages: Boolean = false,
     /** Whether the built-in "All" tab is part of the strip. */
     val showAllTab: Boolean = true,
+    val showTabConversationCount: Boolean = true,
+    val showTabNewCount: Boolean = true,
     /** Conversations held at the top of the list. Local only - see [pinnedThreadIds]. */
     val pinnedThreadIds: Set<Long> = emptySet(),
     /** Forces StateFlow to publish pin-order changes because Set equality ignores iteration order. */
@@ -122,6 +128,7 @@ class ConversationsViewModel(
     constructor(application: Application) : this(application, AppPreferences(application))
 
     private val repository = SmsRepository(application, userPreferences)
+    private val draftStore = ConversationDraftStore(application)
     private val dbHelper = RameshDatabaseHelper.getInstance(application)
     private var searchJob: Job? = null
     private val pendingDeletes = mutableMapOf<Long, Job>()
@@ -155,6 +162,8 @@ class ConversationsViewModel(
             deliverySound = userPreferences.deliverySound,
             showContactNamesInMessages = userPreferences.showContactNamesInMessages,
             showAllTab = userPreferences.showAllTab,
+            showTabConversationCount = userPreferences.showTabConversationCount,
+            showTabNewCount = userPreferences.showTabNewCount,
             useShamsiInLists = showsJalaliDates(
                 userPreferences.jalaliScope,
                 userPreferences.showShamsiDate
@@ -293,6 +302,8 @@ class ConversationsViewModel(
             deliverySound = userPreferences.deliverySound,
             showContactNamesInMessages = userPreferences.showContactNamesInMessages,
             showAllTab = userPreferences.showAllTab,
+            showTabConversationCount = userPreferences.showTabConversationCount,
+            showTabNewCount = userPreferences.showTabNewCount,
             useShamsiInLists = showsJalaliDates(
                 userPreferences.jalaliScope,
                 userPreferences.showShamsiDate
@@ -400,7 +411,7 @@ class ConversationsViewModel(
             _uiState.value = _uiState.value.copy(pinnedThreadIds = pins)
         }
         if (cached.isNotEmpty() && _uiState.value.threads.isEmpty()) {
-            val cachedWithPins = withPinnedFlags(cached, pins)
+            val cachedWithPins = withPinnedFlags(withDraftSnippets(cached), pins)
             _uiState.value = _uiState.value.copy(
                 isLoading = false,
                 threads = cachedWithPins,
@@ -413,7 +424,7 @@ class ConversationsViewModel(
         try {
             val loaded = repository.loadThreads()
             val currentQuery = _uiState.value.searchQuery.trim()
-            val loadedWithPins = withPinnedFlags(loaded.threads, pins)
+            val loadedWithPins = withPinnedFlags(withDraftSnippets(loaded.threads), pins)
             _uiState.value = _uiState.value.copy(
                 isLoading = false,
                 threads = loadedWithPins,
@@ -447,6 +458,13 @@ class ConversationsViewModel(
             )
         }
     }
+
+    /** Draft text replaces the SMS snippet in the inbox until it is sent or cleared. */
+    private fun withDraftSnippets(threads: List<ConversationThread>): List<ConversationThread> =
+        threads.map { thread ->
+            val draft = draftStore.get(thread.address)
+            if (draft.isNotBlank()) thread.copy(snippet = "Draft: $draft") else thread
+        }
 
     private fun scheduleSilentReload() {
         observerDebounceJob?.cancel()
@@ -734,6 +752,16 @@ class ConversationsViewModel(
         _uiState.value = _uiState.value.copy(showContactNamesInMessages = enabled)
     }
 
+    fun setShowTabConversationCount(enabled: Boolean) {
+        userPreferences.showTabConversationCount = enabled
+        _uiState.value = _uiState.value.copy(showTabConversationCount = enabled)
+    }
+
+    fun setShowTabNewCount(enabled: Boolean) {
+        userPreferences.showTabNewCount = enabled
+        _uiState.value = _uiState.value.copy(showTabNewCount = enabled)
+    }
+
     fun setShowAllTab(enabled: Boolean) {
         userPreferences.showAllTab = enabled
         val current = _uiState.value
@@ -967,6 +995,7 @@ class ConversationsViewModel(
             initialTabApplied = true
             _uiState.value = current.copy(
                 tabs = tabs,
+                tabCounterVisibility = tabs.associate { it.id to TabCounterVisibility(userPreferences.showTabConversationCount(it.id), userPreferences.showTabNewCount(it.id)) },
                 groups = groups,
                 selectedTabId = validSelectedTabId,
                 filteredThreads = filterThreads(current.threads, current.searchQuery.trim(), validSelectedTabId, tabs)
@@ -1016,12 +1045,16 @@ class ConversationsViewModel(
         filterMask: Int = 0,
         groupIds: Collection<Long> = emptyList(),
         negatedGroupIds: Collection<Long> = emptyList(),
+        showConversationCount: Boolean = true,
+        showNewConversationCount: Boolean = true,
         onCreated: (Long) -> Unit = {}
     ) {
         viewModelScope.launch {
             val id = repository.createTab(name, addresses, filterMask)
             if (id != -1L) {
                 if (groupIds.isNotEmpty()) repository.setTabGroups(id, groupIds, negatedGroupIds)
+                userPreferences.setShowTabConversationCount(id, showConversationCount)
+                userPreferences.setShowTabNewCount(id, showNewConversationCount)
                 loadTabs()
                 selectTab(id)
                 onCreated(id)
@@ -1040,19 +1073,24 @@ class ConversationsViewModel(
         addresses: Collection<String>,
         filterMask: Int,
         groupIds: Collection<Long>,
-        negatedGroupIds: Collection<Long> = emptyList()
+        negatedGroupIds: Collection<Long> = emptyList(),
+        showConversationCount: Boolean = true,
+        showNewConversationCount: Boolean = true
     ) {
         viewModelScope.launch {
             repository.updateTabName(tabId, name)
             repository.setTabSenders(tabId, addresses)
             repository.updateTabFilterMask(tabId, filterMask)
             repository.setTabGroups(tabId, groupIds, negatedGroupIds)
+            userPreferences.setShowTabConversationCount(tabId, showConversationCount)
+            userPreferences.setShowTabNewCount(tabId, showNewConversationCount)
             val tabs = repository.getAllTabs()
             val groups = repository.getAllGroups()
             val current = _uiState.value
             val selected = current.selectedTabId?.takeIf { id -> tabs.any { it.id == id } }
             _uiState.value = current.copy(
                 tabs = tabs,
+                tabCounterVisibility = tabs.associate { it.id to TabCounterVisibility(userPreferences.showTabConversationCount(it.id), userPreferences.showTabNewCount(it.id)) },
                 groups = groups,
                 selectedTabId = selected,
                 filteredThreads = filterThreads(

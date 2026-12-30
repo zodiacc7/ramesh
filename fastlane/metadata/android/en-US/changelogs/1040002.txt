@@ -1,0 +1,3 @@
+- Added automatic drafts for unsent messages in each conversation.
+- Drafts are restored when reopening a conversation and shown as `Draft: ...` in the inbox.
+- Drafts are removed when cleared or sent successfully.

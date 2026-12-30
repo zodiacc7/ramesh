@@ -30,6 +30,7 @@ import com.ramesh.sms.data.util.PhoneNumberKeys
 import com.ramesh.sms.data.util.MessageLinkScanner
 import com.ramesh.sms.data.util.MessageSpan
 import com.ramesh.sms.data.util.AppLanguage
+import com.ramesh.sms.data.util.ConversationDraftStore
 import com.ramesh.sms.data.util.AppPreferences
 import com.ramesh.sms.data.util.showsJalaliDates
 import com.ramesh.sms.data.util.UserPreferences
@@ -109,6 +110,7 @@ class ChatViewModel(
 ) : AndroidViewModel(application) {
 
     private val repository = SmsRepository(application)
+    private val draftStore = ConversationDraftStore(application)
     private val dbHelper = RameshDatabaseHelper.getInstance(application)
     val selectedMessageIds = mutableStateSetOf<Long>()
     var isSelectionMode by mutableStateOf(false)
@@ -505,6 +507,12 @@ class ChatViewModel(
         }
     }
 
+    fun getDraft(): String = draftStore.get(initialAddress)
+
+    fun saveDraft(text: String) = draftStore.save(initialAddress, text)
+
+    fun clearDraft() = draftStore.clear(initialAddress)
+
     fun sendMessage(text: String, onComplete: (SendSmsResult) -> Unit = {}) {
         if (text.isBlank()) return
         if (pendingSendJob?.isActive == true) return
@@ -564,6 +572,7 @@ class ChatViewModel(
             val result = repository.sendSms(initialAddress, text, subIdToSend)
             _uiState.value = _uiState.value.copy(isSending = false)
             if (result.sent) {
+                clearDraft()
                 loadMessages()
             }
             onComplete(result)

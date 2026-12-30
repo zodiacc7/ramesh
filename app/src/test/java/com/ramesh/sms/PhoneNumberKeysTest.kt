@@ -40,6 +40,21 @@ class PhoneNumberKeysTest {
     }
 
     @Test
+    fun internationalDoubleZeroPrefixMatchesPlusAndLocalIranianFormats() {
+        val international = PhoneNumberKeys.keys("0098 912 123 4567")
+        val plus = PhoneNumberKeys.keys("+98 912 123 4567")
+        val local = PhoneNumberKeys.keys("09121234567")
+
+        assertEquals(PhoneNumberKeys.canonical("+989121234567"), PhoneNumberKeys.canonical("00989121234567"))
+        assertTrue(international.intersect(plus).isNotEmpty())
+        assertTrue(international.intersect(local).isNotEmpty())
+
+        val contacts = PhoneNumberKeys.keys("00989121234567").associateWith { "Ali" }
+        assertEquals("Ali", PhoneNumberKeys.lookup(contacts, "+989121234567"))
+        assertEquals("Ali", PhoneNumberKeys.lookup(contacts, "09121234567"))
+    }
+
+    @Test
     fun canonicalKeepsShortcodeAndAlphanumeric() {
         assertEquals("10001234", PhoneNumberKeys.canonical("1000-1234"))
         assertEquals("Snapp", PhoneNumberKeys.canonical(" Snapp "))
